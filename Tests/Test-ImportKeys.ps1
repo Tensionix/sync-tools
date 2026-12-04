@@ -104,6 +104,21 @@ try {
     Check ([IO.File]::ReadAllText($case.Key) -eq 'OLD-a_test' -and [IO.File]::ReadAllText((Join-Path $case.Profile 'a_test.pub')) -eq 'public-OLD-a_test') 'failed private copy leaves its public half unchanged'
     Check (Test-Path -LiteralPath (Join-Path $case.Profile 'z_test')) 'one failed key does not stop the next pair'
 
+    # After a clean reinstall of Windows the account has a new SID, and DATA still carries explicit
+    # entries of the previous one. icacls cannot remove a SID that maps to no name (08.11.2026, BASE).
+    $case = New-Case 'vanished-account'
+    $sourceKey = Join-Path $case.Data 'Tunnel\Export\SSH\a_test'
+    $vanished = 'S-1-5-21-1-2-3-1000'
+    $item = Get-Item -LiteralPath $sourceKey
+    $native = $null -ne $item.PSObject.Methods['GetAccessControl']
+    $sections = [Security.AccessControl.AccessControlSections]::Access
+    $acl = if ($native) { $item.GetAccessControl($sections) } else { [IO.FileSystemAclExtensions]::GetAccessControl($item, $sections) }
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new($vanished), 'FullControl', 'Allow'))
+    if ($native) { $item.SetAccessControl($acl) } else { [IO.FileSystemAclExtensions]::SetAccessControl($item, $acl) }
+    if ((Test-AbkSecretAcl -Path $sourceKey) -notcontains $vanished) { throw 'Cannot give the fixture an entry of a vanished account' }
+    $result = Run-Import $case ''
+    Check ($result.Exit -eq 0 -and (Test-AbkSshPrivateKeyAcl -Path $sourceKey)) 'source key with an entry of a vanished account is protected, import completes'
+
     $case = New-Case 'locked-credentials'
     Put (Join-Path $case.Data 'Tunnel\Export\rclone\r2.credentials') 'NEW synthetic credentials'
     $credentials = Join-Path $case.Data 'config\rclone\r2.credentials'

@@ -47,6 +47,36 @@ function Test-AbkSecretAcl {
     return ,@($strangers | Select-Object -Unique)
 }
 
+function Remove-AbkAccessBySid {
+    <#
+        Снимает записи по SID через .NET, только из DACL. Нужна там, где icacls
+        отказывает: SID без имени он не снимает - «No mapping between account
+        names and security IDs». Такой SID - чаще всего учётка Windows, стоявшей
+        здесь до чистой переустановки: папка данных хранит её явные записи, а у
+        новой учётки с тем же именем другой SID (BASE, 08.11.2026 - RESTORE встал
+        на импорте ключей). Пишется только DACL, поэтому хватает прав владельца:
+        SeSecurityPrivilege, о которую споткнулся Set-Acl, здесь не нужна.
+        Снимаются и разрешающие, и запрещающие записи. $true - записано.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string[]]$Sid
+    )
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        $sections = [Security.AccessControl.AccessControlSections]::Access
+        # Windows PowerShell: методы FileInfo и DirectoryInfo; на .NET Core их нет -
+        # те же вызовы в FileSystemAclExtensions.
+        $native = $null -ne $item.PSObject.Methods['GetAccessControl']
+        $acl = if ($native) { $item.GetAccessControl($sections) } else { [IO.FileSystemAclExtensions]::GetAccessControl($item, $sections) }
+        foreach ($one in $Sid) {
+            if ($one -match '^S-\d') { $acl.PurgeAccessRules([Security.Principal.SecurityIdentifier]::new($one)) }
+        }
+        if ($native) { $item.SetAccessControl($acl) } else { [IO.FileSystemAclExtensions]::SetAccessControl($item, $acl) }
+        return $true
+    } catch { return $false }
+}
+
 function Protect-AbkSecret {
     <#
         Закрывает файл или каталог: своим - полный доступ, чужие записи
@@ -60,8 +90,8 @@ function Protect-AbkSecret {
         всех - `ssh-keygen` выдаёт ей явное разрешение «Все».
 
         Поэтому здесь два шага: выдать права своим, затем снять всех, кого в
-        списке быть не должно. Оба идут через `icacls` и работают под правами
-        владельца, без администратора.
+        списке быть не должно. Записи, которые `icacls` не снял по SID,
+        убираются через .NET с записью только DACL.
     #>
     param(
         [Parameter(Mandatory)][string[]]$Path,
@@ -89,7 +119,12 @@ function Protect-AbkSecret {
             }
         }
 
+        # Кого icacls не снял, снимает Remove-AbkAccessBySid: SID без имени.
         $left = Test-AbkSecretAcl -Path $item
+        if ($null -ne $left -and $left.Count) {
+            $null = Remove-AbkAccessBySid -Path $item -Sid $left
+            $left = Test-AbkSecretAcl -Path $item
+        }
         if ($null -eq $left -or $left.Count) { $good = $false }
     }
     return $good

@@ -1,4 +1,64 @@
 {
+ "проверить связь": {
+  "en": "check connection"
+ },
+ "Проверить SSH/SFTP по сохранённым маршрутам. Краткий итог появится в SETUP, подробности — в терминале.": {
+  "en": "Check SSH/SFTP on the saved routes. A summary appears in SETUP and details appear in the terminal."
+ },
+ "[окно] дождись завершения текущей операции": {
+  "en": "[window] wait for the current operation to finish"
+ },
+ "[окно] не удалось подготовить файл результата RESTORE": {
+  "en": "[window] could not prepare the RESTORE result file"
+ },
+ "[окно] RESTORE: {0}": {
+  "en": "[window] RESTORE: {0}"
+ },
+ "Проверка SSH/SFTP": {
+  "en": "SSH/SFTP check"
+ },
+ "RESTORE выполняется…": {
+  "en": "RESTORE is running…"
+ },
+ "SSHD пропущен. Запусти SSHD с правами администратора.": {
+  "en": "SSHD was skipped. Run SSHD as administrator."
+ },
+ "Локальные шаги RESTORE завершены.": {
+  "en": "Local RESTORE steps completed."
+ },
+ "RESTORE остановилось на шаге {0}.": {
+  "en": "RESTORE stopped at {0}."
+ },
+ "RESTORE не завершилось.": {
+  "en": "RESTORE did not complete."
+ },
+ "Проверка SSH/SFTP выполняется…": {
+  "en": "Checking SSH/SFTP…"
+ },
+ "SSH/SFTP {0} из {1}": {
+  "en": "SSH/SFTP {0} of {1}"
+ },
+ "ошибки на {0}": {
+  "en": "errors on {0}"
+ },
+ "Маршруты для проверки SSH/SFTP не найдены.": {
+  "en": "No routes were found to check SSH/SFTP."
+ },
+ "Проверка не запустилась. Нужны SSH config и known_hosts из DATA.": {
+  "en": "The check needs an SSH config and known_hosts from DATA."
+ },
+ "Проверка SFTP требует rclone. Открой SETTINGS → ОБНОВИТЬ.": {
+  "en": "The SFTP check needs rclone. Open SETTINGS and select UPDATE."
+ },
+ "Проверка SSH/SFTP не завершилась.": {
+  "en": "The SSH/SFTP check did not complete."
+ },
+ "подготовка": {
+  "en": "preparation"
+ },
+ "вход в аккаунт": {
+  "en": "sign-in"
+ },
  "Cloudflare Access: входа нет - дорога через cloudflared пропущена. Войти: RESTORE → MIRROR или Tunnel\\Bin\\cloudflared.exe access login https://{0}": {
   "en": "Cloudflare Access: not signed in - the route through cloudflared is skipped. Sign in: RESTORE → MIRROR or Tunnel\\Bin\\cloudflared.exe access login https://{0}"
  },

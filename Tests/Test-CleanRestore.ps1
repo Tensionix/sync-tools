@@ -12,13 +12,17 @@ function Put([string]$Path, [string]$Text) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     [IO.File]::WriteAllText($Path, $Text, [Text.UTF8Encoding]::new($Path.EndsWith('.ps1')))
 }
-function Run-Child([string]$Script, [string[]]$Arguments) {
+function New-ChildProcess([string]$Script, [string[]]$Arguments) {
     $p = [Diagnostics.Process]::new()
     $p.StartInfo.FileName = (Get-Process -Id $PID).Path
     $p.StartInfo.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $Script + '" ' + ($Arguments -join ' ')
     $p.StartInfo.UseShellExecute = $false; $p.StartInfo.CreateNoWindow = $true
     $p.StartInfo.RedirectStandardOutput = $true; $p.StartInfo.RedirectStandardError = $true
     $p.StartInfo.EnvironmentVariables.Remove('PSModulePath')
+    return $p
+}
+function Run-Child([string]$Script, [string[]]$Arguments) {
+    $p = New-ChildProcess $Script $Arguments
     [void]$p.Start()
     try {
         $stdout = $p.StandardOutput.ReadToEndAsync(); $stderr = $p.StandardError.ReadToEndAsync()
@@ -54,6 +58,21 @@ try {
     Assert ((Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after) -eq 'restored') 'empty ProgramData gets retained identity'
     Assert ((Get-FileHash -LiteralPath (Join-Path $after 'ssh_host_ed25519_key')).Hash -eq $hash) 'host identity is byte-identical after reinstall'
     Assert ((Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after) -eq 'verified') 'repeat restore is idempotent'
+    # A clean reinstall gives the account a new SID; the archive keeps explicit entries of the
+    # previous one, and icacls cannot remove a SID that maps to no name (08.11.2026, BASE).
+    $vanished = [Security.Principal.SecurityIdentifier]::new('S-1-5-21-1-2-3-1000')
+    $sections = [Security.AccessControl.AccessControlSections]::Access
+    foreach ($item in @((Get-Item -LiteralPath $archive), (Get-Item -LiteralPath (Join-Path $archive 'ssh_host_ed25519_key')))) {
+        $native = $null -ne $item.PSObject.Methods['GetAccessControl']
+        $itemAcl = if ($native) { $item.GetAccessControl($sections) } else { [IO.FileSystemAclExtensions]::GetAccessControl($item, $sections) }
+        $rule = if ($item.PSIsContainer) { [Security.AccessControl.FileSystemAccessRule]::new($vanished, 'Modify', 'ContainerInherit,ObjectInherit', 'None', 'Allow') }
+            else { [Security.AccessControl.FileSystemAccessRule]::new($vanished, 'FullControl', 'Allow') }
+        $itemAcl.AddAccessRule($rule)
+        if ($native) { $item.SetAccessControl($itemAcl) } else { [IO.FileSystemAclExtensions]::SetAccessControl($item, $itemAcl) }
+    }
+    Assert ((Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after) -eq 'verified') 'archive with entries of a vanished account is reclaimed and verified'
+    $acl = Get-Acl -LiteralPath (Join-Path $archive 'ssh_host_ed25519_key')
+    Assert (@($acl.Access | Where-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin $allowed }).Count -eq 0) 'entry of the vanished account is gone from the archive'
     Put (Join-Path $after 'ssh_host_ed25519_key') 'DIFFERENT SYNTHETIC KEY'
     $refused = $false
     try { $null = Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after } catch { $refused = $_.Exception.Message -like '*conflict*' }
@@ -148,8 +167,10 @@ $null = Save-AbkSshHostIdentity -DataRoot $Root -SshDirectory $destination
 exit 0
 '@
     Put (Join-Path $app 'Tunnel\RemoteDesktop\Setup-SshServer.ps1') ($service.Replace('__DESTINATION__', $cleanWindows.Replace("'","''")))
-    $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-Check', '-NoPause')
-    Assert ($result.Exit -eq 0 -and -not (Test-Path -LiteralPath $profile) -and -not (Test-Path -LiteralPath $cleanWindows)) 'RESTORE Check leaves clean Windows untouched'
+    $reportPath = Join-Path $lab "result with an apostrophe ' and spaces.json"
+    $reportArg = '"' + $reportPath + '"'
+    $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-Check', '-NoPause', '-ResultPath', $reportArg)
+    Assert ($result.Exit -eq 0 -and -not (Test-Path -LiteralPath $profile) -and -not (Test-Path -LiteralPath $cleanWindows) -and -not (Test-Path -LiteralPath $reportPath)) 'RESTORE Check leaves clean Windows and the report path untouched'
     $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-SkipProbe', '-NoPause')
     if ($result.Exit -ne 0) { Write-Host $result.Text }
     Assert ($result.Exit -eq 0) 'clean Windows CLI sequence completes with explicit DATA containing spaces'
@@ -191,12 +212,55 @@ function Invoke-AbkHostScanBatch {
 }
 '@
     Put (Join-Path $app 'Engine\SshHosts.ps1') $network
-    $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-NoPause')
+    $reportArgs = @('-Root', ('"' + $cleanData + '"'), '-ResultPath', $reportArg)
+    $result = Run-Child $restoreFile ($reportArgs + '-NoPause')
     if ($result.Exit -ne 0) { Write-Host $result.Text }
+    $report = [IO.File]::ReadAllText($reportPath) | ConvertFrom-Json
     Assert ($result.Exit -eq 0 -and $result.Text -match 'fixture\s+OK\s+OK') 'RESTORE ends with SSH and SFTP results using strict bounded probes'
+    Assert ($report.Stage -eq 'done' -and @($report.Routes).Count -eq 1 -and $report.Routes[0].Route -eq 'fixture' -and $report.Routes[0].SSH -eq 'OK' -and $report.Routes[0].SFTP -eq 'OK') 'RESTORE shares the result of its own probe with the window'
     Put (Join-Path $app 'Engine\SshHosts.ps1') ($network.Replace('''{"IsDir":true}''', ''''''))
-    $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-NoPause')
-    Assert ($result.Exit -eq 2 -and $result.Text.Contains('local setup completed')) 'SFTP failure is reported as partial connectivity, not successful restore verification'
+    $result = Run-Child $restoreFile ($reportArgs + '-NoPause')
+    $report = [IO.File]::ReadAllText($reportPath) | ConvertFrom-Json
+    Assert ($result.Exit -eq 2 -and $result.Text.Contains('local setup completed') -and $report.Stage -eq 'probe' -and $report.Routes[0].SSH -eq 'OK' -and $report.Routes[0].SFTP -eq 'FAILED') 'SFTP failure reaches the window as partial connectivity'
+
+    $consoleFile = Join-Path $app 'Engine\Scripts\Invoke-RecoveryConsole.ps1'
+    Copy-Item -LiteralPath (Join-Path $AppRoot 'Engine\Scripts\Invoke-RecoveryConsole.ps1') -Destination $consoleFile
+    $consoleReport = Join-Path $lab "terminal's result file.json"
+    $p = New-ChildProcess $consoleFile ($reportArgs[0..1] + @('-Operation', 'Check', '-ResultPath', ('"' + $consoleReport + '"')))
+    $p.StartInfo.RedirectStandardInput = $true
+    [void]$p.Start()
+    try {
+        $out = $p.StandardOutput.ReadToEndAsync(); $err = $p.StandardError.ReadToEndAsync()
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $done = $consoleReport + '.done'
+        while (-not [IO.File]::Exists($done) -and -not $p.HasExited -and $clock.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 100 }
+        Assert ([IO.File]::Exists($done) -and -not $p.HasExited) 'the terminal stays open after the result is available to SETUP'
+        $report = [IO.File]::ReadAllText($consoleReport) | ConvertFrom-Json
+        Assert (([IO.File]::ReadAllText($done) -eq '2') -and $report.Routes[0].SFTP -eq 'FAILED') 'the terminal publishes the partial result before waiting for Enter'
+        $p.StandardInput.WriteLine()
+        Assert ($p.WaitForExit(15000) -and $p.ExitCode -eq 2) 'Enter closes the terminal with the operation exit code'
+        $output = $out.Result + $err.Result
+        Assert ($output -match '(?m)^fixture[ \t]+OK[ \t]+FAILED' -and $output -match '(?m)^fixture[ \t]+SFTP[ \t]+empty answer') 'the terminal prints route statuses and SFTP failure details in columns'
+    } finally {
+        if (-not $p.HasExited) { $p.Kill(); [void]$p.WaitForExit(5000) }
+        $p.Dispose()
+    }
+
+    Put (Join-Path $app 'Engine\SshHosts.ps1') $network
+    $serviceMarker = Join-Path $cleanWindows 'service-started'
+    Put $serviceMarker 'unchanged by the route recheck'
+    $watched = @((Join-Path $profile 'config'), (Join-Path $cleanData 'config\rclone\rclone.conf'), $serviceMarker)
+    $before = (Get-FileHash -LiteralPath $watched).Hash -join ','
+    $result = Run-Child $probeFile $reportArgs
+    $report = [IO.File]::ReadAllText($reportPath) | ConvertFrom-Json
+    Assert ($result.Exit -eq 0 -and $report.Routes[0].SSH -eq 'OK' -and $report.Routes[0].SFTP -eq 'OK' -and $before -eq ((Get-FileHash -LiteralPath $watched).Hash -join ',')) 'standalone SSH/SFTP check reports connectivity without restoring the profile or service'
+    $emptyData = Join-Path $lab 'incomplete DATA'
+    Put (Join-Path $emptyData 'Tunnel\RemoteDesktop\config\targets.json') '{"fixture":{"host":"fixture.invalid"}}'
+    $emptyArgs = @('-Root', ('"' + $emptyData + '"'), '-ResultPath', $reportArg)
+    $result = Run-Child $probeFile $emptyArgs
+    $report = [IO.File]::ReadAllText($reportPath) | ConvertFrom-Json
+    Assert ($result.Exit -ne 0 -and $report.Issue -eq 'trust' -and $null -eq $report.Routes) 'a probe precondition failure replaces the previous route table'
+
     Put (Join-Path $profile 'config') "Host obsolete`r`n    HostName old.invalid`r`n"
     $result = Run-Child (Join-Path $app 'Engine\Scripts\Import-AudionKeys.ps1') @('-Root', ('"' + $cleanData + '"'), '-RestoreConfig', '-NoPause')
     Assert ($result.Exit -eq 0 -and [IO.File]::ReadAllText((Join-Path $profile 'config')).Contains('Host fixture') -and [IO.File]::ReadAllText((Join-Path $profile 'config.before-restore')).Contains('Host obsolete')) 'explicit RestoreConfig replaces old aliases and retains one previous copy'

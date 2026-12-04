@@ -138,10 +138,17 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    void OpenInitialSection()
+    {
+        var pinned = _settings.PinnedMode;
+        var first = !DataRoot.Pointed ? "setup"
+            : Sources.Sections.Any(s => s.Key == pinned) ? pinned : "transport";
+        SetSection(first, openPanels: true);
+    }
+
     void Start()
     {
-        var first = _settings.PinnedMode.Length > 0 && Sources.Sections.Any(s => s.Key == _settings.PinnedMode) ? _settings.PinnedMode : "transport";
-        SetSection(first, openPanels: true);
+        OpenInitialSection();
         Lang.Walk(this);
         Journal.Add(Lang.F("программа: {0}", Paths.Root));
         if (DataRoot.Chosen) Journal.Add(Lang.F("данные: {0}", DataRoot.Path_));
@@ -166,7 +173,6 @@ public partial class MainWindow : Window
         // "firststart" shows the window on demand; without a script the Debug copy asks as a release does.
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AUDION_DEV_SCRIPT")))
         {
-            if (!DataRoot.Chosen) ToggleSettings(true);
             RunDevScript();
             return;
         }
@@ -255,11 +261,16 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// The row of buttons of a section, group by group: a thin bar in the colour of the kind, a
-    /// one-word caption, the buttons. A group moves to the next line whole.
+    /// one-word caption, the buttons. SETUP keeps the recovery group visible while its tools scroll.
     /// </summary>
     void BuildBar(string section)
     {
         Bar.Children.Clear();
+        SetupPrimaryBar.Children.Clear();
+        SetupToolsBar.Children.Clear();
+        bool setup = section == "setup";
+        Bar.IsVisible = !setup;
+        SetupBar.IsVisible = setup;
         _dots.Clear();
         _dotWords.Clear();
         _barButtons.Clear();
@@ -277,7 +288,8 @@ public partial class MainWindow : Window
                 if (item.Name == "SetupScheduleButton" && !_legacyTaskFound) continue;
                 row.Children.Add(BarButton(item));
             }
-            Bar.Children.Add(row);
+            Panel host = !setup ? Bar : group.Name == "SetupRecoveryGroup" ? SetupPrimaryBar : SetupToolsBar;
+            host.Children.Add(row);
         }
     }
 
@@ -286,6 +298,7 @@ public partial class MainWindow : Window
         var button = new Button { Tag = item.Name };
         switch (item.Style)
         {
+            case "SetupPrimary": button.Classes.Add("setup-primary"); break;
             case "WarnButton": button.Classes.Add("warn"); break;
             case "RunButton" or "SetupRun": button.Classes.Add("run"); break;
             case "DangerButton" or "SetupDanger": button.Classes.Add("danger"); break;
@@ -347,7 +360,8 @@ public partial class MainWindow : Window
         foreach (var (name, button) in _sectionButtons) button.IsChecked = name == _section;
         PinButton.Classes.Set("on", _settings.PinnedMode == _section);
         BuildBar(_section);
-        Lang.Walk(Bar);
+        PaintRecoveryResult();
+        Lang.Walk(BarFrame);
         UpdateTerminalCaption();
 
         LeftPanel.SetSources(Sources.Of(section));
@@ -480,7 +494,7 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             SetSection(_section, openPanels: false);
-            Lang.Walk(Bar);
+            Lang.Walk(BarFrame);
             LeftPanel.Refresh();
             RightPanel.Refresh();
             Recolour();
@@ -552,6 +566,7 @@ public partial class MainWindow : Window
         {
             StopButton.IsEnabled = running;
             Title = running ? BaseTitle + " — " + StatusText.Text : BaseTitle;
+            UpdateRecoveryButtons();
         };
         _jobs.Finished += (job, ok, _) =>
         {

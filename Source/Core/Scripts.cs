@@ -102,11 +102,17 @@ public static class Scripts
     /// </summary>
     public static bool Console(string scriptRelative, IEnumerable<string>? args = null, bool dataRoot = true)
     {
+        using var process = StartConsole(scriptRelative, args, dataRoot);
+        return process is not null;
+    }
+
+    public static Process? StartConsole(string scriptRelative, IEnumerable<string>? args = null, bool dataRoot = true)
+    {
         var path = Paths.Script(scriptRelative);
         if (Paths.Ps is not { } ps || !File.Exists(path))
         {
             Journal.Add(Lang.F("[окно] нет файла: {0}", File.Exists(path) ? "App\\AudionPs.exe" : path));
-            return false;
+            return null;
         }
         var info = new ProcessStartInfo(ps) { UseShellExecute = true, WorkingDirectory = Paths.Root };
         foreach (var arg in new[] { "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path }) info.ArgumentList.Add(arg);
@@ -117,15 +123,11 @@ public static class Scripts
             all.Add(DataRoot.Path_);
         }
         foreach (var item in all) info.ArgumentList.Add(item);
-        try
-        {
-            Process.Start(info);
-            return true;
-        }
+        try { return Process.Start(info); }
         catch (Exception ex)
         {
             Journal.Add(Lang.F("[окно] не запустилось: {0}", ex.Message));
-            return false;
+            return null;
         }
     }
 

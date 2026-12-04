@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([string]$Root, [ValidateRange(1,30)][int]$TimeoutSeconds = 20)
+param([string]$Root, [ValidateRange(1,30)][int]$TimeoutSeconds = 20, [string]$ResultPath)
 $ErrorActionPreference = 'Stop'
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
@@ -38,14 +38,20 @@ function Get-ProbeReason {
     if (-not $out) { return 'empty answer' }
     return ('unexpected answer: ' + ($out -split "`r?`n")[0])
 }
-$targets = [IO.File]::ReadAllText((Join-Path $data 'Tunnel\RemoteDesktop\config\targets.json')) | ConvertFrom-Json
-$profileConfig = Join-Path $HOME '.ssh\config'
-$known = Join-Path $data 'config\rclone\known_hosts'
-if (-not (Test-Path -LiteralPath $profileConfig) -or -not (Test-Path -LiteralPath $known)) { throw 'SSH config or retained DATA known_hosts is missing' }
-# This dedicated child owns a job: timed-out SSH proxies die when it exits.
-Initialize-AbkHostScanLifetime
-$strictConfig = Join-Path ([IO.Path]::GetTempPath()) ('abk-restore-' + [guid]::NewGuid().ToString('N') + '.sshconfig')
+$rows = $null
+$issue = 'probe'
+$strictConfig = $null
 try {
+    $targets = [IO.File]::ReadAllText((Join-Path $data 'Tunnel\RemoteDesktop\config\targets.json')) | ConvertFrom-Json
+    $profileConfig = Join-Path $HOME '.ssh\config'
+    $known = Join-Path $data 'config\rclone\known_hosts'
+    if (-not (Test-Path -LiteralPath $profileConfig) -or -not (Test-Path -LiteralPath $known)) {
+        $issue = 'trust'
+        throw 'SSH config or retained DATA known_hosts is missing'
+    }
+    # This dedicated child owns a job: timed-out SSH proxies die when it exits.
+    Initialize-AbkHostScanLifetime
+    $strictConfig = Join-Path ([IO.Path]::GetTempPath()) ('abk-restore-' + [guid]::NewGuid().ToString('N') + '.sshconfig')
     $quotedKnown = $known.Replace('\','/').Replace('%','%%')
     $quotedProfile = $profileConfig.Replace('\','/').Replace('%','%%')
     [IO.File]::WriteAllText($strictConfig, "Host *`r`n    BatchMode yes`r`n    StrictHostKeyChecking yes`r`n    UpdateHostKeys no`r`n    ConnectTimeout 8`r`n    ConnectionAttempts 1`r`n    UserKnownHostsFile `"$quotedKnown`"`r`nInclude `"$quotedProfile`"`r`n", [Text.UTF8Encoding]::new($false))
@@ -53,7 +59,10 @@ try {
     $requests = @(); $missing = @()
     $ssh = (Get-Command ssh.exe -ErrorAction Stop).Source
     $rclone = Find-AbkRclone -AppRoot $AppRoot
-    if (-not $rclone) { throw 'rclone is missing: run UPDATE before testing SFTP' }
+    if (-not $rclone) {
+        $issue = 'rclone'
+        throw 'rclone is missing: run UPDATE before testing SFTP'
+    }
     $rcloneConfig = Join-Path $data 'config\rclone\rclone.conf'
     foreach ($prop in $targets.PSObject.Properties) {
         if ($prop.Name.StartsWith('_') -or $prop.Name.StartsWith('router-') -or $prop.Value.keyAuth -eq $false) { continue }
@@ -78,7 +87,7 @@ try {
     }
     $first = Invoke-AbkHostScanBatch -Requests $requests -TimeoutSeconds $TimeoutSeconds -Detailed
     $ok = @{}
-    $notes = New-Object System.Collections.Generic.List[string]
+    $notes = New-Object System.Collections.Generic.List[object]
     foreach ($request in $requests) {
         $answer = $first[$request.Key]
         if (Test-ProbeAnswer $request $answer) { $ok[$request.Key] = $true; continue }
@@ -90,23 +99,35 @@ try {
         $again = $null
         if (-not $answer.TimedOut) { $again = (Invoke-AbkHostScanBatch -Requests @($request) -TimeoutSeconds $TimeoutSeconds -Detailed)[$request.Key] }
         $ok[$request.Key] = [bool]($again -and (Test-ProbeAnswer $request $again))
-        $what = if ($request.Key.StartsWith('sftp:')) { $request.Key.Substring(5) + ' SFTP' } else { $request.Key + ' SSH' }
-        if ($ok[$request.Key]) { $notes.Add(('  {0}: OK on the second try; the first failed with {1}' -f $what, $reason)) }
-        elseif ($again) { $notes.Add(('  {0}: {1}' -f $what, (Get-ProbeReason $again))) }
-        else { $notes.Add(('  {0}: {1}' -f $what, $reason)) }
+        $isSftp = $request.Key.StartsWith('sftp:')
+        $route = if ($isSftp) { $request.Key.Substring(5) } else { $request.Key }
+        $protocol = if ($isSftp) { 'SFTP' } else { 'SSH' }
+        $detail = if ($ok[$request.Key]) { 'OK on the second try. First attempt: ' + $reason }
+            elseif ($again) { Get-ProbeReason $again } else { $reason }
+        $notes.Add([pscustomobject]@{ Route = $route; Protocol = $protocol; Detail = $detail })
     }
     $rows = @($missing)
     foreach ($request in $requests) {
         if ($request.Key.StartsWith('sftp:')) { continue }
         $rows += [pscustomobject]@{ Route=$request.Key; SSH=$(if ($ok[$request.Key]) { 'OK' } else { 'FAILED' }); SFTP=$(if ($ok['sftp:' + $request.Key]) { 'OK' } else { 'FAILED' }) }
     }
-    $rows | Format-Table -AutoSize | Out-Host
+    $issue = ''
+    $ready = @($rows | Where-Object { $_.SSH -eq 'OK' -and $_.SFTP -eq 'OK' }).Count
+    Write-Host ('SSH and SFTP are available on {0} of {1} routes.' -f $ready, $rows.Count)
+    $rows | Format-Table Route, SSH, SFTP -AutoSize -Wrap | Out-Host
     if ($notes.Count) {
-        Write-Host 'Why:'
-        foreach ($note in $notes) { Write-Host $note }
+        Write-Host 'Connection details:'
+        $notes | Format-Table Route, Protocol, Detail -AutoSize -Wrap | Out-Host
     }
-    if (-not $rows.Count -or @($rows | Where-Object { $_.SSH -ne 'OK' -or $_.SFTP -ne 'OK' }).Count) { exit 2 }
+    if (-not $rows.Count -or $ready -ne $rows.Count) { exit 2 }
 } finally {
     # Exact file created above, no directory cleanup or profile mutation.
-    if (Test-Path -LiteralPath $strictConfig) { Remove-Item -LiteralPath $strictConfig -Force }
+    if ($strictConfig -and (Test-Path -LiteralPath $strictConfig)) { Remove-Item -LiteralPath $strictConfig -Force -ErrorAction SilentlyContinue }
+    if ($ResultPath) {
+        try {
+            # Share statuses only. Native output and diagnostics stay in the console.
+            $report = ConvertTo-Json -InputObject @{ Routes = $rows; Issue = $issue } -Depth 4 -Compress
+            [IO.File]::WriteAllText($ResultPath, $report, [Text.UTF8Encoding]::new($false))
+        } catch { Write-Warning 'Cannot write the SSH/SFTP result file' }
+    }
 }

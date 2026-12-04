@@ -238,6 +238,18 @@ Test-Step -Title 'наборы масок и пары BISYNC лежат в па�
 # кнопками машин, а рабочий стол ноутбука - только руками: снаружи к ноутбуку не ходят.
 $byHand = @('connect-base.cmd', 'connect-base-lan.cmd', 'connect-laptop.cmd', 'connect-laptop-lan.cmd',
     'files-base.cmd', 'files-home.cmd', 'files-laptop.cmd', 'files-router.cmd', 'desktop-laptop.cmd')
+# Окно и консоль зовут одни сценарии. Повторный запуск SSH/SFTP минует шаги RESTORE.
+$restoreWrapper = Get-ScriptOf (Join-Path $AppRoot 'Tunnel\RemoteDesktop\restore-machine.cmd')
+$checkWrapper = Get-ScriptOf (Join-Path $AppRoot 'Tunnel\RemoteDesktop\test-restored-routes.cmd')
+$restoreCode = [System.IO.File]::ReadAllText((Join-Path $AppRoot 'Engine\Scripts\Restore-Machine.ps1'))
+$consoleCode = [System.IO.File]::ReadAllText((Join-Path $AppRoot 'Engine\Scripts\Invoke-RecoveryConsole.ps1'))
+$consoleLinked = $code.Contains('"Invoke-RecoveryConsole.ps1"')
+$restoreLinked = $consoleLinked -and $consoleCode.Contains("'Restore-Machine.ps1'") -and (Split-Path -Leaf $restoreWrapper.Script) -eq 'Restore-Machine.ps1'
+$checkLinked = $consoleLinked -and $consoleCode.Contains("'Test-RestoredRoutes.ps1'") -and (Split-Path -Leaf $checkWrapper.Script) -eq 'Test-RestoredRoutes.ps1'
+$recoveryScripts = @()
+if ($restoreLinked) { $recoveryScripts += $restoreWrapper.Script }
+if ($checkLinked) { $recoveryScripts += $checkWrapper.Script }
+Test-Step -Title 'RESTORE и отдельная кнопка используют одну проверку SSH/SFTP' -Ok ($restoreLinked -and $checkLinked -and $restoreCode.Contains('Test-RestoredRoutes.ps1'))
 $orphans = @()
 $checked = 0
 foreach ($file in Get-ChildItem -LiteralPath $AppRoot -Filter '*.cmd' -Recurse -File) {
@@ -255,7 +267,8 @@ foreach ($file in Get-ChildItem -LiteralPath $AppRoot -Filter '*.cmd' -Recurse -
     # Окно зовёт сценарии и напрямую, и тогда враппер остаётся консольной парой
     # той же кнопки. Сверка идёт по имени сценария; ключи действий она не различает.
     $inside = Get-ScriptOf -Wrapper $file.FullName
-    if ($inside.Script -and $code.Contains('"' + (Split-Path -Leaf $inside.Script) + '"')) { continue }
+    if ($inside.Script -and ($recoveryScripts -contains $inside.Script -or
+        $code.Contains('"' + (Split-Path -Leaf $inside.Script) + '"'))) { continue }
     $orphans += $file.Name
 }
 Test-Step -Title 'у каждого враппера есть кнопка' -Ok ($orphans.Count -eq 0 -and $checked -gt 30) `
@@ -265,12 +278,7 @@ Test-Step -Title 'у каждого враппера есть кнопка' -Ok 
 $scriptDoors = $code
 # Сценарии без кнопки по замыслу: сейчас таких нет. Появится - сюда, с причиной в комментарии.
 $byBuild = @('Migrate-RuntimeStorage.ps1') # Offline maintenance/migration, no separate GUI action.
-# RESTORE - намеренная цепочка: враппер -> сценарий восстановления -> проверка маршрутов.
-$restoreWrapper = [System.IO.File]::ReadAllText((Join-Path $AppRoot 'Tunnel\RemoteDesktop\restore-machine.cmd'))
-$restoreCode = [System.IO.File]::ReadAllText((Join-Path $AppRoot 'Engine\Scripts\Restore-Machine.ps1'))
-$restoreLinked = $code.Contains('"restore-machine.cmd"') -and $restoreWrapper.Contains('Restore-Machine.ps1')
-Test-Step -Title 'RESTORE связывает окно, консоль и проверку SSH/SFTP' -Ok ($restoreLinked -and $restoreCode.Contains('Test-RestoredRoutes.ps1'))
-if ($restoreLinked) { $scriptDoors += $restoreWrapper + $restoreCode }
+if ($restoreLinked -and $checkLinked) { $scriptDoors += $consoleCode + $restoreCode }
 # ОБНОВИТЬ зовёт Update-Tools.ps1, а тот - Install-Tools.ps1 за архиватором и
 # редакторами: своей кнопки у установщика нет, его дверь - сценарий обновления.
 if ($code.Contains('"Update-Tools.ps1"')) { $scriptDoors += [System.IO.File]::ReadAllText((Join-Path $AppRoot 'Engine\Scripts\Update-Tools.ps1')) }

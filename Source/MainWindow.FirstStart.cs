@@ -55,13 +55,9 @@ public partial class MainWindow
         if (!act) return;
         if (answer is null)
         {
-            // Cancelled: the journal says where each of the two is done later, and the place of the folder opens by itself.
+            // SETUP already offers the folder picker when the first-start dialog is dismissed.
             if (missing.Count > 0) Journal.Add(Lang.F("[окно] не хватает инструментов: {0} - SETTINGS → ОБНОВИТЬ", string.Join(", ", missing)));
-            if (askFolder && !DataRoot.Chosen)
-            {
-                Journal.Add(Lang.T("[окно] папка данных не выбрана: SETTINGS → ПАПКА ДАННЫХ → ВЫБРАТЬ"));
-                ToggleSettings(true);
-            }
+            if (askFolder && !DataRoot.Pointed) Journal.Add(Lang.T("[окно] папка данных не выбрана: SETUP → ПАПКА ДАННЫХ"));
             return;
         }
         if (askFolder)

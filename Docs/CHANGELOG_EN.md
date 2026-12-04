@@ -4,6 +4,7 @@
 
 **Contents**
 
+- [2.5.3 — unreleased](#253--unreleased)
 - [2.5.2 — 28 October 2026](#252--28-october-2026)
 - [2.5.1 — 27 October 2026](#251--27-october-2026)
 - [2.5.0 — 24 October 2026](#250--24-october-2026)
@@ -64,6 +65,15 @@
 - [1.2.0 — 5 September 2026](#120--5-september-2026)
 - [1.1.0 — 5 September 2026](#110--5-september-2026)
 - [1.0.0 — 5 September 2026](#100--5-september-2026)
+
+## 2.5.3 — unreleased
+
+**The first start opens SETUP.** DATA FOLDER, RESTORE, and SSH/SFTP come first with a highlighted background.
+A summary appears below the buttons and the terminal shows the route table and failure details.
+SSH/SFTP repeats the connection check. The other SETUP actions scroll in the same row.
+
+**IMPORT KEYS and SSHD after a clean Windows install.** Restore removes the old account's permissions from
+saved keys even when Windows can no longer resolve the account's SID to a name.
 
 ## 2.5.2 — 28 October 2026
 

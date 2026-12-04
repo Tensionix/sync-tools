@@ -4,7 +4,7 @@ param([string]$Root, [switch]$Check, [switch]$RestoreConfig, [switch]$SkipProbe,
     # MIRROR: C: becomes exactly what DATA describes (Engine\RestoreMirror.ps1).
     [switch]$Mirror,
     # MIRROR without questions: UAC is requested once, logins are only reported.
-    [switch]$NoPrompt)
+    [switch]$NoPrompt, [string]$ResultPath)
 $ErrorActionPreference = 'Stop'
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
@@ -13,6 +13,9 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $data = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
 if ($Mirror) { . (Join-Path $AppRoot 'Engine\RestoreMirror.ps1') }
 $LegacyTask = 'Audion Backup Sync'
+$restoreStage = 'prepare'
+$probeResult = $null
+$sshdSkipped = $false
 
 function Invoke-RestoreStep {
     param([string]$RelativeScript, [string[]]$Arguments = @(), [switch]$ReturnExitCode)
@@ -21,7 +24,7 @@ function Invoke-RestoreStep {
     $quoted = "'" + $scriptFile.Replace("'", "''") + "'"
     $command = '$global:LASTEXITCODE = 0; & ' + $quoted
     foreach ($arg in $Arguments) {
-        if ($arg -in @('-Root','-NoPause','-RestoreConfig','-Check','-SkipSshConfig','-Rclone')) { $command += ' ' + $arg }
+        if ($arg -in @('-Root','-NoPause','-RestoreConfig','-Check','-SkipSshConfig','-Rclone','-ResultPath')) { $command += ' ' + $arg }
         else { $command += " '" + $arg.Replace("'", "''") + "'" }
     }
     $command += '; if (-not $?) { exit 1 }'
@@ -133,6 +136,7 @@ try {
             else { Write-Host ('  NOT removed: scheduled task ' + $LegacyTask + ' - REMOVE TASK in the window') -ForegroundColor Yellow }
         }
     }
+    $restoreStage = 'keys'
     $importArgs = @('-Root', $data, '-NoPause')
     if ($RestoreConfig -or $Mirror) { $importArgs += '-RestoreConfig' }
     try { Invoke-RestoreStep 'Engine\Scripts\Import-AudionKeys.ps1' $importArgs }
@@ -146,13 +150,18 @@ try {
         throw
     }
     Write-Host (Repair-AbkRestoreDataPaths -DataRoot $data -SshDirectory (Join-Path $HOME '.ssh'))
+    $restoreStage = 'sshd'
     if ($Mirror) {
         $sshd = Invoke-MirrorSshd -Backup $backup
-        if ($null -eq $sshd) { Write-Host 'SSHD: skipped - run SETUP -> SSHD later' -ForegroundColor Yellow }
+        if ($null -eq $sshd) {
+            $sshdSkipped = $true
+            Write-Host 'SSHD: skipped - run SETUP -> SSHD later' -ForegroundColor Yellow
+        }
         elseif ($sshd -ne 0) { throw ('Restore step failed: SSHD (exit=' + $sshd + ')') }
     } else {
         Invoke-RestoreStep 'Tunnel\RemoteDesktop\Setup-SshServer.ps1' @('-Root', $data, '-NoPause')
     }
+    $restoreStage = 'ssh-tun'
     $beaconName = Restore-AbkBeaconStartup -AppRoot $AppRoot -DataRoot $data
     if ($beaconName) {
         $handle = Start-AbkBeaconRuntime -AppRoot $AppRoot -DataRoot $data -Name $beaconName
@@ -161,6 +170,7 @@ try {
     } else { Write-Host 'SSH TUN: no enabled persistent channel for this machine' }
     if ($Mirror) {
         Write-Host ''
+        $restoreStage = 'sign-in'
         Write-Host '===== SIGN-IN: Cloudflare Access and router passwords' -ForegroundColor Cyan
         $cf = Join-Path $AppRoot 'Tunnel\Bin\cloudflared.exe'
         if (Test-Path -LiteralPath $cf) { $null = Invoke-AbkAccessLogins -Cloudflared $cf -SshConfig (Join-Path $HOME '.ssh\config') -NoPrompt:$NoPrompt }
@@ -168,17 +178,35 @@ try {
         Write-Host ('MIRROR: what left C: is kept in ' + $backup)
     }
     if (-not $SkipProbe) {
-        $probeExit = Invoke-RestoreStep 'Engine\Scripts\Test-RestoredRoutes.ps1' @('-Root', $data) -ReturnExitCode
+        $restoreStage = 'probe'
+        $probeArgs = @('-Root', $data)
+        if ($ResultPath) {
+            $probeResult = $ResultPath + '.' + [guid]::NewGuid().ToString('N') + '.probe'
+            $probeArgs += @('-ResultPath', $probeResult)
+        }
+        $probeExit = Invoke-RestoreStep 'Engine\Scripts\Test-RestoredRoutes.ps1' $probeArgs -ReturnExitCode
         if ($probeExit -ne 0) {
             Write-Host 'RESTORE: local setup completed; some routes are unavailable or unconfigured. See SSH/SFTP results above.' -ForegroundColor Yellow
             exit 2
         }
     }
+    $restoreStage = 'done'
     Write-Host 'RESTORE: completed. Reopen Sync Tools to reload the profile.'
     exit 0
 } catch {
     Write-Host ('RESTORE INCOMPLETE: ' + $_.Exception.Message) -ForegroundColor Red
     exit 1
 } finally {
+    if ($ResultPath -and -not $Check) {
+        try {
+            $probe = $null
+            if ($probeResult -and [IO.File]::Exists($probeResult)) {
+                try { $probe = [IO.File]::ReadAllText($probeResult) | ConvertFrom-Json } catch { }
+            }
+            $report = ConvertTo-Json -InputObject @{ Stage = $restoreStage; SshdSkipped = $sshdSkipped; Routes = $probe.Routes; Issue = $probe.Issue } -Depth 4 -Compress
+            [IO.File]::WriteAllText($ResultPath, $report, [Text.UTF8Encoding]::new($false))
+        } catch { Write-Warning 'Cannot write the RESTORE result file' }
+        finally { if ($probeResult) { Remove-Item -LiteralPath $probeResult -Force -ErrorAction SilentlyContinue } }
+    }
     if ($Mirror -and $backup) { try { Stop-Transcript | Out-Null } catch { } }
 }

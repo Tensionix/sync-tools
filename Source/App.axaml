@@ -41,6 +41,7 @@
                     <SolidColorBrush x:Key="SeaActive" Color="#2a7488"/>
                     <SolidColorBrush x:Key="TitleBg" Color="#141414"/>
                     <SolidColorBrush x:Key="ButtonBg" Color="#22282c"/>
+                    <SolidColorBrush x:Key="SetupPrimaryBg" Color="#2a445d"/>
                     <SolidColorBrush x:Key="FocusBorder" Color="#36506a"/>
                     <SolidColorBrush x:Key="RunBg" Color="#1e3a33"/>
                     <SolidColorBrush x:Key="RunBorder" Color="#2f6b5b"/>
@@ -119,6 +120,7 @@
                     <SolidColorBrush x:Key="SeaActive" Color="#2f7f93"/>
                     <SolidColorBrush x:Key="TitleBg" Color="#f2ece0"/>
                     <SolidColorBrush x:Key="ButtonBg" Color="#fbf7ee"/>
+                    <SolidColorBrush x:Key="SetupPrimaryBg" Color="#c6e0eb"/>
                     <SolidColorBrush x:Key="FocusBorder" Color="#93b9c4"/>
                     <SolidColorBrush x:Key="RunBg" Color="#c9e2d3"/>
                     <SolidColorBrush x:Key="RunBorder" Color="#6ea78c"/>
@@ -191,6 +193,7 @@
                 <SolidColorBrush x:Key="InputBg" Color="#0f0f0e"/>
                 <SolidColorBrush x:Key="TooltipBg" Color="#1f1e1a"/>
                 <SolidColorBrush x:Key="ButtonBg" Color="#1f1e1a"/>
+                <SolidColorBrush x:Key="SetupPrimaryBg" Color="#263f57"/>
                 <SolidColorBrush x:Key="SwitchBg" Color="#1a1917"/>
                 <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1f1e1a"/>
                 <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#1f1e1a"/>
@@ -281,6 +284,7 @@
                 <SolidColorBrush x:Key="InputBg" Color="#10151c"/>
                 <SolidColorBrush x:Key="TooltipBg" Color="#161e2a"/>
                 <SolidColorBrush x:Key="ButtonBg" Color="#1f2732"/>
+                <SolidColorBrush x:Key="SetupPrimaryBg" Color="#24435d"/>
                 <SolidColorBrush x:Key="SwitchBg" Color="#1c242b"/>
                 <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1c242b"/>
                 <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#1c242b"/>
@@ -397,6 +401,18 @@
         <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
             <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="Button.setup-primary">
+            <Setter Property="Background" Value="{DynamicResource SetupPrimaryBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource QuasarRim}"/>
+        </Style>
+        <Style Selector="Button.setup-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SetupPrimaryBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Quasar}"/>
+        </Style>
+        <Style Selector="Button.setup-primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SetupPrimaryBg}"/>
+            <Setter Property="Opacity" Value="0.6"/>
         </Style>
         <Style Selector="Button.run">
             <Setter Property="Background" Value="{DynamicResource RunBg}"/>

@@ -267,6 +267,37 @@
  ],
  "BarSetup": [
   {
+   "name": "SetupRecoveryGroup",
+   "kind": "Quasar",
+   "title": "",
+   "items": [
+    {
+     "name": "SetupDataFolderButton",
+     "text": "ПАПКА ДАННЫХ",
+     "hint": "Audion Backup",
+     "tip": "Папка данных этой машины: Audion Backup <Машина>",
+     "style": "SetupPrimary",
+     "dot": ""
+    },
+    {
+     "name": "SetupRestoreButton",
+     "text": "RESTORE",
+     "hint": "Windows → SSH",
+     "tip": "Восстановить эту машину из выбранной DATA: ключи, SSHD, доверие SSH, включённый SSH TUN и проверка связи. Перед переустановкой Windows один раз выполните SSHD для сохранения хост-ключей.",
+     "style": "SetupPrimary",
+     "dot": ""
+    },
+    {
+     "name": "SetupRouteCheckButton",
+     "text": "SSH/SFTP",
+     "hint": "проверить связь",
+     "tip": "Проверить SSH/SFTP по сохранённым маршрутам. Краткий итог появится в SETUP, подробности — в терминале.",
+     "style": "SetupPrimary",
+     "dot": ""
+    }
+   ]
+  },
+  {
    "name": "SetupStepsGroup",
    "kind": "KindData",
    "title": "ШАГИ",
@@ -334,14 +365,6 @@
    "kind": "KindData",
    "title": "ПРОЧЕЕ",
    "items": [
-    {
-     "name": "SetupRestoreButton",
-     "text": "RESTORE",
-     "hint": "Windows → SSH",
-     "tip": "Восстановить эту машину из выбранной DATA: ключи, SSHD, доверие SSH, включённый SSH TUN и проверка связи. Перед переустановкой Windows один раз выполните SSHD для сохранения хост-ключей.",
-     "style": "",
-     "dot": ""
-    },
     {
      "name": "SetupTransportButton",
      "text": "RCLONE.CONF",

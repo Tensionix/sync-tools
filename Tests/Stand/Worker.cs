@@ -24,6 +24,14 @@ void Record(string file, string line)
     }
 }
 
+bool WriteRecoveryResult(string path, object result)
+{
+    if (path.Length == 0 || !Path.GetFullPath(path).StartsWith(
+        Path.TrimEndingDirectorySeparator(stand!) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return false;
+    File.WriteAllText(path, JsonSerializer.Serialize(result));
+    return true;
+}
+
 // A job with a child of its own that would write a file after 2.3 s: closing the window must take both.
 if (args.Contains("--parent"))
 {
@@ -68,6 +76,29 @@ if (Path.GetFileName(self).Equals("AudionPs.exe", StringComparison.OrdinalIgnore
 {
     var command = string.Join(" ", args);
     Record("worker-calls.txt", command);
+    int file = Array.IndexOf(args, "-File");
+    if (file >= 0 && file + 1 < args.Length && Path.GetFileName(args[file + 1]) == "Invoke-RecoveryConsole.ps1")
+    {
+        int operation = Array.IndexOf(args, "-Operation");
+        int result = Array.IndexOf(args, "-ResultPath");
+        if (operation < 0 || operation + 1 >= args.Length || result < 0 || result + 1 >= args.Length) return 93;
+        var action = args[operation + 1];
+        bool restore = action == "Restore";
+        int code = restore ? 2 : 0;
+        var report = args[result + 1];
+        Thread.Sleep(500);
+        if (!WriteRecoveryResult(report, new
+        {
+            Stage = restore ? "probe" : null, SshdSkipped = false, Issue = "",
+            Routes = new[] { new { Route = "stand-a", SSH = "OK", SFTP = restore ? "FAILED" : "OK" } },
+        })) return 93;
+        File.WriteAllText(report + ".done.tmp", code.ToString());
+        File.Move(report + ".done.tmp", report + ".done");
+        // Simulate the open terminal after the report is ready.
+        Thread.Sleep(5000);
+        Record("recovery-consoles-closed.txt", action);
+        return code;
+    }
     var named = Regex.Match(command, "-Root '(?<root>[^']+)'");
     var data = named.Success ? named.Groups["root"].Value : "";
     bool ofA = Path.GetFileName(data).EndsWith(" A");

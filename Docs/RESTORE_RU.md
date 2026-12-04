@@ -20,12 +20,15 @@
 
 ## После переустановки
 
-1. Вернуть программу и DATA, выбрать **DATA FOLDER**.
+1. Вернуть программу и DATA. На вкладке **SETUP** нажать выделенную кнопку **ПАПКА ДАННЫХ** и выбрать папку своей машины.
 2. Выбрать **SETUP → RESTORE → Восстановить эту машину**, подтвердить UAC.
    При необходимости перенести обновлённые псевдонимы из DATA выбрать вариант
    **Восстановить и заменить SSH config**. Он сохраняет одну прежнюю копию
    `~/.ssh/config.before-restore`; обычный вариант существующий config сохраняет.
-3. Дождаться таблицы SSH/SFTP. Перезапустить окно для перечитывания профиля.
+3. Дождаться краткого результата под кнопками **SETUP**. Терминал покажет таблицу
+   по всем маршрутам и причины ошибок. Нажми Enter, когда закончишь читать.
+   Кнопка **SSH/SFTP** повторяет только проверку связи по сохранённым маршрутам.
+   Если нужно перечитать профиль, перезапустить окно.
 
 RESTORE устанавливает недостающий cloudflared при наличии таких маршрутов,
 импортирует ключи, исправляет потерянные пути и запускает SSHD. Сохранённые
@@ -101,6 +104,7 @@ Enter пропускает. Один ли пароль у всех роутер�
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -RestoreConfig -NoPause
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror -Check -NoPause
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine"
 ```
 
 `-Mirror -Check` показывает, что уйдёт с C:, и ничего не меняет. `-Mirror -NoPrompt`

@@ -20,12 +20,15 @@ An incomplete `SSHD.pending-*` does not count as a saved identity.
 
 ## After the reinstall
 
-1. Bring the program and DATA back, choose **DATA FOLDER**.
+1. Bring back the program and DATA. On **SETUP**, click the highlighted **DATA FOLDER** button and choose this machine's folder.
 2. Choose **SETUP → RESTORE → Restore this machine**, confirm UAC.
    If the updated aliases have to be carried over from DATA, choose the option
    **Restore and replace SSH config**. It keeps one former copy,
    `~/.ssh/config.before-restore`; the ordinary option keeps the existing config.
-3. Wait for the SSH/SFTP table. Restart the window so that it reads the profile again.
+3. Wait for the summary below the **SETUP** buttons. The terminal shows every route
+   and the reasons for any failures. Press Enter when you finish reading.
+   Use **SSH/SFTP** to repeat the connection check on the saved routes.
+   Restart the window if you need to reload the profile.
 
 RESTORE installs a missing cloudflared when such routes exist,
 imports the keys, repairs lost paths and starts SSHD. The saved
@@ -101,6 +104,7 @@ data. MIRROR does not run SSH-KEYSCAN — the trust is taken from DATA only.
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -RestoreConfig -NoPause
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror -Check -NoPause
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine"
 ```
 
 `-Mirror -Check` shows what will leave C: and changes nothing. `-Mirror -NoPrompt`

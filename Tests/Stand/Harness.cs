@@ -19,9 +19,12 @@ using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AudionSyncTools;
@@ -1057,10 +1060,60 @@ static class Stand
         {
             Home();
             var near = Path.Combine(Path.GetDirectoryName(_stand)!, "Audion Backup Near");
-            Directory.CreateDirectory(near);
+            File.Delete(Paths.ProfileFile);
+            DataRoot.Refresh();
+            Sources.Rebuild();
+            var window = Window(new Settings { PinnedMode = "keys" });
             try
             {
-                var window = Window();
+                Call(window, "OpenInitialSection");
+                var buttons = (Dictionary<string, Button>)Field(window, "_barButtons")!;
+                var firstRow = window.FindControl<StackPanel>("SetupPrimaryBar")!.Children.OfType<StackPanel>().Single();
+                var order = firstRow.Children.OfType<Button>().Select(button => button.Tag as string).ToArray();
+                bool setup = window.FindControl<ToggleButton>("SetupButton")!.IsChecked == true;
+                bool needsFolder = !buttons["SetupRestoreButton"].IsEnabled && !buttons["SetupRouteCheckButton"].IsEnabled
+                    && buttons["SetupDataFolderButton"].IsEnabled;
+                Verdict("первый запуск открывает SETUP и предлагает папку данных перед RESTORE",
+                    setup && needsFolder && order.SequenceEqual(new[] { "SetupDataFolderButton", "SetupRestoreButton", "SetupRouteCheckButton" }),
+                    new { setup, needsFolder, order });
+
+                window.Width = window.MinWidth;
+                Pump(350);
+                var scroll = window.FindControl<ScrollViewer>("SetupToolsScroll")!;
+                var tools = window.FindControl<StackPanel>("SetupToolsBar")!;
+                bool oneRow = tools.Children.Select(group => group.Bounds.Top).Distinct().Count() == 1;
+                Verdict("при минимальной ширине основные кнопки видны, остальные прокручиваются в том же ряду",
+                    oneRow && scroll.Extent.Width > scroll.Viewport.Width && firstRow.Bounds.Width > 0 && !window.FindControl<FlowRow>("Bar")!.IsVisible,
+                    new { oneRow, scroll.Extent, scroll.Viewport, primary = firstRow.Bounds });
+
+                static Color? Fill(Button button) => button.GetVisualDescendants().OfType<ContentPresenter>()
+                    .FirstOrDefault(presenter => presenter.Name == "PART_ContentPresenter")?.Background is ISolidColorBrush brush ? brush.Color : null;
+                var app = Application.Current!;
+                var previousLook = app.RequestedThemeVariant;
+                var unpainted = new List<string>();
+                foreach (var look in new[] { "vault", "dark", "codedark", "light" })
+                {
+                    app.RequestedThemeVariant = SyncApp.Variant(look);
+                    SyncApp.DimRims();
+                    Pump(100);
+                    var accent = Fill(buttons["SetupDataFolderButton"]);
+                    var ordinary = Fill(buttons["SetupTargetsButton"]);
+                    if (accent is null || ordinary is null || accent != Fill(buttons["SetupRestoreButton"])
+                        || accent != Fill(buttons["SetupRouteCheckButton"]) || accent == ordinary)
+                        unpainted.Add(look);
+                }
+                app.RequestedThemeVariant = previousLook;
+                SyncApp.DimRims();
+                Verdict("три первые кнопки залиты цветом во всех четырёх темах", unpainted.Count == 0, unpainted);
+
+                var cancelled = (Task)Call(window, "AskFirstStart", true, new List<string>(), true)!;
+                bool cancelShown = Until(() => window.OwnedWindows.Count == 1);
+                if (cancelShown) window.OwnedWindows.Single().Close();
+                bool stays = Until(() => cancelled.IsCompleted)
+                    && window.FindControl<ToggleButton>("SetupButton")!.IsChecked == true && !DataRoot.Pointed;
+                Verdict("отмена первого диалога оставляет SETUP открытой", cancelShown && stays, new { cancelShown, stays });
+
+                Directory.CreateDirectory(near);
                 var asking = (Task)Call(window, "AskFirstStart", true, new List<string>(), true)!;
                 bool shown = Until(() => window.OwnedWindows.Count == 1);
                 bool offered = false;
@@ -1071,14 +1124,62 @@ static class Stand
                     ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 Until(() => asking.IsCompleted, 20000); Pump(400);
-                Verdict("окно первого запуска выбирает папку данных", shown && offered && DataRoot.Path_ == near, new { shown, offered, chosen = Path.GetFileName(DataRoot.Path_) });
-                Close(window);
+                bool canRestore = buttons["SetupRestoreButton"].IsEnabled && buttons["SetupRouteCheckButton"].IsEnabled;
+                Verdict("выбор папки данных открывает RESTORE и проверку связи", shown && offered && DataRoot.Path_ == near && canRestore,
+                    new { shown, offered, canRestore, chosen = Path.GetFileName(DataRoot.Path_) });
+
+                Call(window, "OpenInitialSection");
+                Verdict("после выбора папки стартовая вкладка берётся из закреплённой", (string?)Field(window, "_section") == "keys",
+                    new { section = Field(window, "_section") });
             }
             finally
             {
+                Close(window);
                 Home();
                 try { Directory.Delete(near, true); } catch { }
             }
+        }
+
+        // SETUP shows the worker's result while the console is waiting for Enter.
+        {
+            Home();
+            var window = Window();
+            Call(window, "SetSection", "setup", true);
+            var buttons = (Dictionary<string, Button>)Field(window, "_barButtons")!;
+            var panel = window.FindControl<Border>("RecoveryResult")!;
+            var summary = window.FindControl<TextBlock>("RecoverySummaryText")!;
+            const string local = "Local RESTORE steps completed.";
+
+            buttons["SetupRestoreButton"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bool shown = Until(() => window.OwnedWindows.Count == 1);
+            if (shown) window.OwnedWindows.Single().GetVisualDescendants().OfType<Button>().First(button => button.IsDefault)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bool busy = Until(() => summary.Text == "RESTORE is running…", 3000);
+            bool locked = busy && !buttons["SetupRouteCheckButton"].IsEnabled;
+            Call(window, "SetSection", "keys", false);
+            bool hidden = !panel.IsVisible;
+            bool finished = Until(() => summary.Text == local + " · SSH/SFTP 0 of 1 · errors on stand-a");
+            bool consoleOpen = !File.Exists(InStand("recovery-consoles-closed.txt"));
+            Call(window, "SetSection", "setup", false);
+            Verdict("SETUP получает локальный итог RESTORE и результат SSH/SFTP, пока терминал открыт",
+                shown && locked && hidden && finished && consoleOpen && panel.IsVisible,
+                new { shown, locked, hidden, finished, consoleOpen, summary.Text });
+
+            int before = WorkerCalls().Count(line => line.Contains("-Operation Restore"));
+            buttons["SetupRouteCheckButton"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bool repeated = Until(() => summary.Text == local + " · SSH/SFTP 1 of 1");
+            var calls = WorkerCalls();
+            int after = calls.Count(line => line.Contains("-Operation Restore"));
+            int checks = calls.Count(line => line.Contains("-Operation Check"));
+            Verdict("SSH/SFTP обновляет итог связи одним запуском и сохраняет локальный итог RESTORE",
+                repeated && before == 1 && after == before && checks == 1,
+                new { repeated, before, after, checks, summary.Text });
+
+            var change = (Task)Call(window, "ChooseDataFolder", b)!;
+            Until(() => change.IsCompleted, 20000);
+            Verdict("результат восстановления прежней DATA не виден под новой папкой", DataRoot.Path_ == b && !panel.IsVisible,
+                new { data = Path.GetFileName(DataRoot.Path_), panel = panel.IsVisible });
+            Close(window);
         }
 
         // ------------------------------------------------------------ АВТО picks the VPS by its time (2.2.0)

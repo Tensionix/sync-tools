@@ -90,7 +90,20 @@
 
         <!-- The buttons of the section, in groups; built from config\bars.json. -->
         <Border Grid.Row="2" x:Name="BarFrame" Classes="card" Padding="10,8,10,2" Margin="0,0,0,8">
-            <views:FlowRow x:Name="Bar" CenterLines="True"/>
+            <StackPanel>
+                <views:FlowRow x:Name="Bar" CenterLines="True"/>
+                <Grid x:Name="SetupBar" IsVisible="False" ColumnDefinitions="Auto,*">
+                    <StackPanel x:Name="SetupPrimaryBar"/>
+                    <ScrollViewer Grid.Column="1" x:Name="SetupToolsScroll"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="SetupToolsBar" Orientation="Horizontal"/>
+                    </ScrollViewer>
+                </Grid>
+                <Border x:Name="RecoveryResult" IsVisible="False" BorderBrush="{DynamicResource BorderSoft}"
+                        BorderThickness="0,1,0,0" Padding="0,6,0,5">
+                    <TextBlock x:Name="RecoverySummaryText" TextTrimming="CharacterEllipsis"/>
+                </Border>
+            </StackPanel>
         </Border>
 
         <Grid Grid.Row="3" x:Name="PanelsHost" ColumnDefinitions="*,34,*,9,0.5*">

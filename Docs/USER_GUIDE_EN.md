@@ -123,6 +123,11 @@ button of the header switches the language.
 
 ### The first start
 
+The first start opens **SETUP**, with **DATA FOLDER**, **RESTORE**, and **SSH/SFTP**
+highlighted. Selecting this machine's data folder enables restore and the connection check.
+A summary appears below the buttons and the terminal shows the full table.
+Scroll horizontally to reach the other SETUP buttons.
+
 A release comes without the tools and without a pointer to the data folder. Both
 are asked in one window as soon as the main one is up:
 
@@ -141,8 +146,8 @@ program that cannot read a machine must say why, not stand with empty panels.
 ### The header
 
 On the left the version and the **DATA** badge — the name of this machine's data
-folder. A click opens it in Explorer; another one is chosen in
-`SETTINGS → DATA FOLDER → CHOOSE`.
+folder. A click opens it in Explorer. To choose another folder, use
+`SETUP → DATA FOLDER`.
 
 In the middle is the probe line: which route answered in how long, and which way
 the window will go. See "Routes to the machines".

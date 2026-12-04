@@ -1,13 +1,21 @@
 ﻿# sshd identity belongs to the selected DATA folder, not to the Windows profile.
 # Tunnel\SSHD is intentionally separate from client golden copies and Export.
+# Remove-AbkAccessBySid: entries icacls cannot take off.
+. (Join-Path $PSScriptRoot 'Secrets.ps1')
 function Protect-AbkHostIdentityFile {
     param([string]$Path, [switch]$Archive, [switch]$Directory)
     $owner = if ($Archive) { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } else { 'S-1-5-32-544' }
     $allowed = @($owner, 'S-1-5-18', 'S-1-5-32-544') | Select-Object -Unique
     # Set-Acl with a fresh descriptor requests SeSecurityPrivilege on some hosts.
     # icacls applies only the owner/DACL we need, including removal of explicit ACEs.
-    & icacls.exe $Path /setowner ('*' + $owner) /Q 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot set SSHD key owner' }
+    $currentOwner = $null
+    try {
+        $currentOwner = (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value
+    } catch { } # Try taking ownership even when the descriptor cannot be read yet.
+    if ($currentOwner -ne $owner) {
+        & icacls.exe $Path /setowner ('*' + $owner) /Q 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot set SSHD key owner' }
+    }
     $rights = if ($Directory) { ':(OI)(CI)(F)' } else { ':(F)' }
     $grants = @($allowed | ForEach-Object { '*' + $_ + $rights })
     & icacls.exe $Path /inheritance:r /grant:r @grants /Q 2>&1 | Out-Null
@@ -16,8 +24,15 @@ function Protect-AbkHostIdentityFile {
         $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
         if ($rule.AccessControlType -eq 'Deny' -or $sid -notin $allowed) {
             $remove = if ($rule.AccessControlType -eq 'Deny') { '/remove:d' } else { '/remove:g' }
-            & icacls.exe $Path $remove ('*' + $sid) /Q 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot remove foreign SSHD key permissions' }
+            try {
+                & icacls.exe $Path $remove ('*' + $sid) /Q 2>&1 | Out-Null
+                if ($LASTEXITCODE -eq 0) { continue }
+            } catch { }
+            # Unresolved SIDs can make icacls fail after a clean Windows install.
+            # Purging a SID removes both rule types, so keep the grants of allowed accounts.
+            if ($sid -in $allowed -or -not (Remove-AbkAccessBySid -Path $Path -Sid $sid)) {
+                throw 'Cannot remove foreign SSHD key permissions'
+            }
         }
     }
     $acl = Get-Acl -LiteralPath $Path

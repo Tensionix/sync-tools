@@ -64,6 +64,7 @@ at least 1. An empty selection or failed listing stops before upload.
     restore-machine.cmd            restore selected DATA after Windows reinstall, then test SSH/SFTP
     restore-machine.cmd -Check      inspect restore inputs without writes or network requests
     restore-machine.cmd -RestoreConfig   also replace SSH profile routes from DATA (one previous copy kept)
+    test-restored-routes.cmd    repeat the same SSH/SFTP check on the saved routes
     reverse-ssh-second-vps.cmd      REVERSE SSH TUN through SECOND VPS, MAIN VPS as fallback
     reverse-ssh-main-vps.cmd        REVERSE SSH TUN through MAIN VPS only
     reverse-ssh-check.cmd           key, port on MAIN VPS or SECOND VPS, process, is the port listening

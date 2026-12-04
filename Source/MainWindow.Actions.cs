@@ -71,7 +71,7 @@ public partial class MainWindow
 
     async void Act(string name, string text)
     {
-        // The three buttons that ask here (SYNC ALL, OPENVPN, RESTORE) keep the data folder till they are answered.
+        // A button that asks here keeps the data folder until it has an answer.
         using var pending = Pending();
         switch (name)
         {
@@ -163,6 +163,10 @@ public partial class MainWindow
             case "TabbyButton": SelectTabby(); break;
 
             // ---------------------------------------------------- SETUP
+            case "SetupDataFolderButton":
+                pending.Dispose(); // The picker changes the data folder itself.
+                PickDataFolder();
+                break;
             case "SetupTargetsButton": SetupTargets(); break;
             case "SetupNewKeyButton": SetupNewKey(); break;
             case "SetupHostsButton": SetupHosts(); break;
@@ -172,18 +176,8 @@ public partial class MainWindow
             case "SetupBeaconButton": SetupBeacon(); break;
             case "SetupSshButton": External("setup-ssh-server.cmd", "SSHD"); break;
             case "SetupScheduleButton": RemoveSchedule(); break;
-            case "SetupRestoreButton":
-            {
-                var choice = await ChoiceDialog.Ask(this, "RESTORE", new[]
-                {
-                    new Choice("mirror", "Начисто из DATA (MIRROR)", "После переустановки: C: ровно как в DATA, лишнее - в DATA\\Recovery. Ждёт UAC, вход в Access и пароли роутеров"),
-                    new Choice("restore", "Восстановить эту машину", "Существующий SSH config сохранить"),
-                    new Choice("routes", "Восстановить и заменить SSH config", "Маршруты из DATA; прежний config сохранить одной копией"),
-                });
-                if (choice is null) return;
-                External("restore-machine.cmd", "RESTORE", choice switch { "mirror" => new[] { "-Mirror" }, "routes" => new[] { "-RestoreConfig" }, _ => Array.Empty<string>() });
-                break;
-            }
+            case "SetupRestoreButton": await RestoreMachine(); break;
+            case "SetupRouteCheckButton": await CheckRestoredRoutes(); break;
 
             default:
                 NoAction(text.Length > 0 ? text : name);
@@ -291,6 +285,7 @@ public partial class MainWindow
         Journal.Add("");
         Journal.Add(Lang.T("===== ПАПКА ДАННЫХ ====="));
         Journal.Add(Lang.F("данные: {0}", DataRoot.Path_));
+        if (!string.Equals(previous, DataRoot.Path_, StringComparison.OrdinalIgnoreCase)) ClearRecoveryResult();
         // Another data folder - other sets of masks; and the sets an older settings file waited with go into it.
         if (DataStore.Adopt(_settings)) _settings.Save();
         ForgetSavedSets();

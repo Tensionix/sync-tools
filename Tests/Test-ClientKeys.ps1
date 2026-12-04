@@ -50,6 +50,7 @@ $root = Join-Path ([System.IO.Path]::GetTempPath()) ('abk-keys-' + [guid]::NewGu
 $stand = Join-Path $root 'Audion Backup Stand'
 $stub = Join-Path $root 'machines'
 New-Item -ItemType Directory -Path (Join-Path $stand 'Tunnel\RemoteDesktop\config'), $stub -Force | Out-Null
+$previousComputerName = $env:COMPUTERNAME
 
 try {
     # --- стенд: адреса -------------------------------------------------------
@@ -108,6 +109,10 @@ try {
     Set-Content -LiteralPath (Join-Path $stub 'base-lan.txt') -Value @($one, 'ssh-ed25519 AAAAFOREIGNLINE0000 somebody')
     Set-Content -LiteralPath (Join-Path $stub ($serverHost + '.txt')) -Value @($two)
 
+    # Сценарий узнаёт «эту машину» по имени компьютера и в план её не берёт: на AUDION-BASE из
+    # плана ушла бы BASE стенда, на LANA-HOME - HOME. Стенд - ничья машина.
+    $env:COMPUTERNAME = 'ABK-STAND'
+
     $common = @{ Root = $stand; Lan = 'base'; ClientName = 'stand-one' }
 
     # --- -Describe -------------------------------------------------------------
@@ -160,6 +165,7 @@ catch {
     Test-Step -Title 'проверка дошла до конца' -Ok $false -Note $_.Exception.Message
 }
 finally {
+    $env:COMPUTERNAME = $previousComputerName
     Remove-Item -Path Function:\global:ssh -ErrorAction SilentlyContinue
     # Приватные ключи стенда закрыты на чтение одному читателю: права возвращаем, иначе папку не убрать.
     # Без флагов наследования: с ними icacls обходит файлы стороной, а закрыты именно они.

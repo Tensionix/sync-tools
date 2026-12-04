@@ -1,6 +1,6 @@
 {
   "schema": "audion.build_licenses.components.v1",
-  "generated_utc": "2026-10-29T01:23:16Z",
+  "generated_utc": "2026-12-04T03:35:54Z",
   "project_id": "audion-sync-tools",
   "project_name": "Audion Sync Tools",
   "scan_root": ".",
@@ -1545,7 +1545,7 @@
       "id": "nuget-microsoft.netcore.app.runtime.win-x64",
       "name": "Microsoft.NETCore.App.Runtime.win-x64",
       "normalized_name": "microsoft-netcore-app-runtime-win-x64",
-      "version": "10.0.14",
+      "version": "10.0.15",
       "license_summary": "MIT",
       "license_expression": "MIT",
       "linkage": "dynamic_library",
@@ -1560,20 +1560,20 @@
       "source_reference": {
         "type": "upstream_pin",
         "url": "https://github.com/dotnet/dotnet",
-        "version": "10.0.14",
-        "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
+        "version": "10.0.15",
+        "commit": "8e0f8ed2312954727f8919d7d1c2f78b483b4ee7"
       },
       "legal_documents": [
         {
           "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
           "display_name": "LICENSE.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.14/LICENSE.TXT",
+          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.15/LICENSE.TXT",
           "raw_size": 1139
         },
         {
           "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
           "display_name": "THIRD-PARTY-NOTICES.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.14/THIRD-PARTY-NOTICES.TXT",
+          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.15/THIRD-PARTY-NOTICES.TXT",
           "raw_size": 78041
         }
       ],
@@ -1584,7 +1584,7 @@
         ],
         "runtime_pack": true,
         "copyright": "© Microsoft Corporation. All rights reserved.",
-        "nuget": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.14"
+        "nuget": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.15"
       },
       "license_fingerprint": "cedbe796343121b119bc022839827dadce16619abe9ae08ad9b3d65b240af93c"
     },
@@ -2299,7 +2299,7 @@
       "id": "rclone",
       "name": "rclone",
       "normalized_name": "rclone",
-      "version": "1.75.2",
+      "version": "1.76.0",
       "license_summary": "MIT",
       "license_expression": "MIT",
       "linkage": "separate_program",
@@ -2307,14 +2307,14 @@
       "bundled": true,
       "optional_runtime": false,
       "provider": "",
-      "artifact_sha256": "139ced933ad5083b736f73f02bb6aca289f463a734d60143e1f3ca83065c97f6",
+      "artifact_sha256": "7cfb2ca50085d06ca349e4505018c76ca9a0667db8311fcf32243ed324617ce9",
       "artifact_path": "Tools/rclone/README.html; Tools/rclone/README.txt; Tools/rclone/git-log.txt; Tools/rclone/rclone.1; Tools/rclone/rclone.exe",
       "obligation_class": "permissive",
       "redistributable": true,
       "source_reference": {
         "type": "upstream_pin",
         "url": "https://github.com/rclone/rclone/releases",
-        "version": "1.75.2",
+        "version": "1.76.0",
         "winget_id": "Rclone.Rclone",
         "sha256": ""
       },
@@ -2356,7 +2356,7 @@
           "source_archive": {
             "type": "upstream_pin",
             "url": "https://github.com/rclone/rclone/releases",
-            "version": "1.75.2",
+            "version": "1.76.0",
             "winget_id": "Rclone.Rclone",
             "sha256": ""
           }
@@ -3979,7 +3979,7 @@
       "bundled": true,
       "optional_runtime": false,
       "provider": "",
-      "artifact_sha256": "71b82f034434210a1ad564b7b076d0445ac4a6c375b46047ba396405cb14902b",
+      "artifact_sha256": "ad3a2703073aa37bb65323e0b9495d2529fd39fcbed7fcde239af73237c252d2",
       "artifact_path": "Tools/terminal/.portable; Tools/terminal/.version; Tools/terminal/CascadiaCode.ttf; Tools/terminal/CascadiaCodeItalic.ttf; Tools/terminal/CascadiaMono.ttf; Tools/terminal/CascadiaMonoItalic.ttf; Tools/terminal/Images/terminal_contrast-black.ico; Tools/terminal/Images/terminal_contrast-white.ico",
       "obligation_class": "permissive",
       "redistributable": true,
