@@ -484,6 +484,34 @@
   },
   {
     "name": "Microsoft.NETCore.App.Runtime.win-x64",
+    "version": "10.0.16",
+    "license": "MIT",
+    "source": "dotnet-package",
+    "license_files": [
+      "licenses/THIRD_PARTY_NOTICES.txt"
+    ],
+    "license_fingerprint": "432986ee6055f5426f9bac07fe6f999dc42f6bf908f1f0f49a16b93f790fe4e2",
+    "legal_document_hashes": [
+      "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+      "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    ]
+  },
+  {
+    "name": "Microsoft.NETCore.App.Runtime.win-x64",
+    "version": "10.0.14",
+    "license": "MIT",
+    "source": "dotnet-package",
+    "license_files": [
+      "licenses/THIRD_PARTY_NOTICES.txt"
+    ],
+    "license_fingerprint": "cedbe796343121b119bc022839827dadce16619abe9ae08ad9b3d65b240af93c",
+    "legal_document_hashes": [
+      "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+      "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    ]
+  },
+  {
+    "name": "Microsoft.NETCore.App.Runtime.win-x64",
     "version": "10.0.15",
     "license": "MIT",
     "source": "dotnet-package",
@@ -720,7 +748,7 @@
   },
   {
     "name": "rclone",
-    "version": "1.76.0",
+    "version": "1.76.1",
     "license": "MIT",
     "source": "optional-tool",
     "license_files": [

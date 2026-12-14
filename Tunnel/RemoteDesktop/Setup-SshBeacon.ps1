@@ -242,18 +242,6 @@ function Start-Holder {
     $launched.Process.Dispose()
 }
 
-function Find-Ssh {
-    # Только ssh из Windows: конфиг, ProxyCommand и NUL канала написаны под него. В PATH оболочки Git Bash первым
-    # стоит ssh из Git (usr\bin, сборка MSYS) - он принимает BOM конфига за опцию и выходит с 255, не дойдя до
-    # ProxyCommand (27.10.2026: Test-BeaconLifecycle, запущенный из такой оболочки). Такие сборки пропускаются.
-    foreach ($c in @(Get-Command ssh -All -CommandType Application -ErrorAction SilentlyContinue)) {
-        if ($c.Source -notmatch '\\usr\\bin\\|\\cygwin') { return $c.Source }
-    }
-    $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-    if (Test-Path $p) { return $p }
-    return $null
-}
-
 function Test-BeaconConsole {
     # Окно GUI открывает установку в отдельной консоли. При перенаправленном
     # вводе запрос доверия некому подтвердить, поэтому остаётся только ошибка.
@@ -266,14 +254,14 @@ function Confirm-BeaconHost {
     # Только приветствие: удалённая команда установки здесь не исполняется.
     # ask принимает новый ключ лишь по ответу человека и отвергает изменённый.
     # Пароль и парольная фраза не запрашиваются: следующий запуск будет BatchMode.
-    & ssh -o BatchMode=no -o StrictHostKeyChecking=ask -o UpdateHostKeys=no `
+    & $ssh -o BatchMode=no -o StrictHostKeyChecking=ask -o UpdateHostKeys=no `
         -o NumberOfPasswordPrompts=0 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no `
         -o ConnectTimeout=15 $Target 'exit 0' | Out-Host
 }
 
 function Repair-BeaconIdentity {
     param([string]$Target)
-    $shown = @(& ssh -G $Target 2>$null)
+    $shown = @(& $ssh -G $Target 2>$null)
     if ($LASTEXITCODE -ne 0) { return $false }
     $roots = @((Join-Path $DataRoot 'Tunnel\SSH'), (Join-Path $DataRoot 'Tunnel\Export\SSH'), (Join-Path $HOME '.ssh'))
     $fixed = $false
@@ -325,7 +313,7 @@ function Invoke-Server {
     $failures = New-Object System.Collections.Generic.List[string]
     try {
         foreach ($alias in $Target) {
-            $out = & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
+            $out = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
             $code = $LASTEXITCODE
             $said = $(if (Test-Path $errFile) { Get-Content $errFile -Raw } else { $null })
             if ($code -ne 0 -and $ConfirmHostKey -and
@@ -336,7 +324,7 @@ function Invoke-Server {
                 Confirm-BeaconHost -Target $alias
                 # После подтверждения снова проверяем доступ без диалога.
                 # Даже отказ от доверия не должен запустить команду с ask/no.
-                $out = & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
+                $out = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
                 $code = $LASTEXITCODE
                 $said = $(if (Test-Path $errFile) { Get-Content $errFile -Raw } else { $null })
             }
@@ -344,7 +332,7 @@ function Invoke-Server {
                 "$said" -match 'UNPROTECTED PRIVATE KEY FILE|bad permissions|permissions.*too open') {
                 Write-Line ("SSH {0}: {1}" -f $alias, "$said".Trim()) Yellow
                 if (Repair-BeaconIdentity -Target $alias) {
-                    $out = & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
+                    $out = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=15 $alias $line 2>$errFile
                     $code = $LASTEXITCODE
                     $said = $(if (Test-Path $errFile) { Get-Content $errFile -Raw } else { $null })
                 }
@@ -451,7 +439,7 @@ echo none
 # --- Режим держателя: его поднимает сам сценарий --------------------------
 if ($Hold) {
     if (-not $RuntimeLog) {
-        $runtimeLogDir = Join-Path (Split-Path -Parent $TunnelRoot) 'logs'
+        $runtimeLogDir = Join-Path $DataRoot 'logs'
         New-Item -ItemType Directory -Path $runtimeLogDir -Force | Out-Null
         $RuntimeLog = Join-Path $runtimeLogDir ('ssh-beacon-{0}-worker-{1}-{2}.trace.log' -f $Name,(Get-Date).ToString('yyyyMMdd-HHmmss'),$PID)
     }
@@ -465,14 +453,14 @@ if ($Hold) {
     Write-AbkBeaconTrace -Path $RuntimeLog -Stage 'worker.job.begin'
     Initialize-AbkBeaconLifetime
     Write-AbkBeaconTrace -Path $RuntimeLog -Stage 'worker.job.ready'
-    $ssh = Find-Ssh
-    if (-not $ssh) { throw 'REVERSE SSH TUN: ssh.exe не найден' }
+    $selected = Resolve-AbkOpenSsh -DataRoot $DataRoot
+    $ssh = $selected.Ssh
     Write-AbkBeaconTrace -Path $RuntimeLog -Stage 'worker.ssh.resolved' -Detail $ssh
     try { Write-AbkBeaconTrace -Path $RuntimeLog -Stage 'worker.ssh.version' -Detail ([Diagnostics.FileVersionInfo]::GetVersionInfo($ssh).ProductVersion) } catch { }
 
     # Журнал держателя. Без него разбираться нечем: он живёт отдельным
     # процессом, без окна, и всё, что он скажет, иначе уходит в пустоту.
-    $logDir = Join-Path (Split-Path -Parent $TunnelRoot) 'logs'
+    $logDir = Join-Path $DataRoot 'logs'
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ('ssh-beacon-' + $Name + '.log')
     $sshLog = Join-Path $logDir ('ssh-beacon-' + $Name + '-ssh.log')
@@ -601,12 +589,7 @@ if (($Check -or $Remove) -and $state) {
 
 Write-Host ("`n=== REVERSE SSH TUN '{0}' через {1} ===`n" -f $Name, (@($Server) -join ' -> ')) -ForegroundColor Cyan
 
-$ssh = Find-Ssh
-if (-not $ssh) {
-    Write-Line "ssh на машине не найден - поставьте клиент OpenSSH" Yellow
-    Write-Host ''
-    exit 1
-}
+$ssh = (Resolve-AbkOpenSsh -DataRoot $DataRoot).Ssh
 
 # --- Осмотр -----------------------------------------------------------------
 if ($Check) {
@@ -802,7 +785,7 @@ if ($Resume) {
 }
 
 # --- Установка --------------------------------------------------------------
-$setupLogs = Join-Path (Split-Path -Parent $TunnelRoot) 'logs'
+$setupLogs = Join-Path $DataRoot 'logs'
 try {
     New-Item -ItemType Directory -Path $setupLogs -Force | Out-Null
     $script:SetupLogFile = Join-Path $setupLogs ('ssh-beacon-setup-{0}-{1}.log' -f (Get-Date).ToString('yyyyMMdd-HHmmss'), $PID)
@@ -817,7 +800,7 @@ if (-not (Test-Path $KeyDir)) { New-Item -ItemType Directory -Path $KeyDir -Forc
 #    пара открывается без пароля. Прежний вызов с `-N '""'` под PowerShell 7
 #    давал пару с паролем из двух кавычек, и держатель с BatchMode её не открывал.
 if (-not (Test-Path $KeyFile)) {
-    $made = New-AbkKeyPair -Path $KeyFile -Comment ('audion-beacon-' + $Name)
+    $made = New-AbkKeyPair -Path $KeyFile -Comment ('audion-beacon-' + $Name) -DataRoot $DataRoot
     if (-not $made.Ok) {
         Write-Line "ключ REVERSE SSH TUN создать не удалось" Red
         foreach ($said in @($made.Said)) { if ("$said".Trim()) { Write-Line ('  ' + "$said".Trim()) Gray } }
@@ -825,7 +808,7 @@ if (-not (Test-Path $KeyFile)) {
         exit 1
     }
     Write-Line "ключ REVERSE SSH TUN создан" Green
-} elseif (-not (Test-AbkKeyOpens -Path $KeyFile)) {
+} elseif (-not (Test-AbkKeyOpens -Path $KeyFile -DataRoot $DataRoot)) {
     # Пара с паролем держателю не годится, а ключи правит владелец: сценарий её
     # не трогает и говорит, что делать.
     Write-Line "ключ REVERSE SSH TUN закрыт паролем - процесс с ним не поднимется" Red
@@ -851,7 +834,7 @@ $lines.Add('')
 $missing = @()
 foreach ($leg in @($Server)) {
     $shown = @()
-    try { $shown = @(& ssh -G $leg 2>$null) } catch { }
+    try { $shown = @(& $ssh -G $leg 2>$null) } catch { }
     $map = @{}
     foreach ($line in $shown) {
         $parts = ([string]$line).Trim() -split '\s+', 2
@@ -945,7 +928,7 @@ Write-Line "ключ прописан на MAIN VPS или SECOND VPS: толь�
 # Имя MAIN VPS или SECOND VPS - для отчёта: сам проброс ходит по алиасу из ~\.ssh\config, и
 # смена адреса MAIN VPS или SECOND VPS переживается сама, без правки состояния.
 $first = @($Server)[0]
-$hostName = (& ssh -G $first 2>$null | Where-Object { $_ -match '^hostname ' } | Select-Object -First 1) -replace '^hostname ', ''
+$hostName = (& $ssh -G $first 2>$null | Where-Object { $_ -match '^hostname ' } | Select-Object -First 1) -replace '^hostname ', ''
 if (-not $hostName) { $hostName = $first }
 # Места, где ключ прописан: прежние и нынешнее. Снятие обходит их все - маячок,
 # переведённый с MAIN VPS на SECOND VPS или обратно, иначе оставил бы ключ на первом.

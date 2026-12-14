@@ -218,25 +218,39 @@ def load_plan(path):
 
 
 class Transport:
-    def __init__(self, app, data, plan, rclone, ssh, offline_catalog=None):
+    def __init__(self, app, data, plan, rclone, ssh, offline_catalog=None, hybrid_kex=''):
         self.app, self.data, self.plan = app, data, plan
         self.rclone, self.ssh, self.offline_catalog = rclone, ssh, offline_catalog
         self.git_env = os.environ.copy()
         self.git_env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1')
         self.ssh_command = ''
+        self.ssh_options = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+                            '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=20']
+        if hybrid_kex:
+            self.ssh_options += ['-o', 'KexAlgorithms=' + hybrid_kex]
         if not offline_catalog:
             config = plan['forgejo']
             identity = within(data, config['identity'])
             known_hosts = within(data, config['knownHosts'])
             if not identity.is_file() or not known_hosts.is_file():
                 raise SyncError('Forgejo identity or trusted known_hosts is missing in DATA; use IMPORT KEYS')
-            self.ssh_command = shlex.join([str(ssh).replace('\\', '/'), '-i', identity.as_posix(),
-                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=yes',
-                '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=20',
+            server = plan['server']
+            if not isinstance(server, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', server):
+                raise SyncError('The SYNC ALL plan must name a MAIN VPS SSH alias')
+            # The jump must use the same executable and connection policy. OpenSSH's
+            # automatic ProxyJump command does not forward these -o arguments.
+            ssh_exe = str(ssh).replace('\\', '/')
+            jump = [ssh_exe.replace('%', '%%'), *self.ssh_options, '-W', '[%h]:%p', server]
+            proxy = subprocess.list2cmdline(jump) if os.name == 'nt' else shlex.join(jump)
+            self.ssh_command = shlex.join([ssh_exe, '-i', identity.as_posix(),
+                *self.ssh_options, '-o', 'IdentitiesOnly=yes',
                 # -o values are parsed once more by OpenSSH's config tokenizer:
                 # shell quoting alone loses a DATA path containing spaces.
-                '-o', 'UserKnownHostsFile="' + known_hosts.as_posix() + '"', '-J', plan['server']])
-            self.git_env['GIT_SSH_COMMAND'] = self.ssh_command
+                '-o', 'UserKnownHostsFile="' + known_hosts.as_posix().replace('%', '%%') + '"',
+                '-o', 'ProxyCommand=' + proxy])
+            self.git_env.update(GIT_SSH_COMMAND=self.ssh_command, GIT_SSH_VARIANT='ssh')
+            if Path(ssh).is_absolute():
+                self.git_env['PATH'] = str(Path(ssh).parent) + os.pathsep + self.git_env.get('PATH', '')
 
     def r2(self, *args):
         return text(run([self.rclone, '--config', self.data / 'config/rclone/rclone.conf',
@@ -248,9 +262,8 @@ class Transport:
         else:
             script = (self.app / 'Engine/library_inventory.py').read_bytes()
             command = 'python3 - ' + shlex.quote(json.dumps(self.plan, ensure_ascii=True))
-            value = json.loads(text(run([self.ssh, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
-                                        '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=20',
-                                        self.plan['server'], command], input_data=script)))
+            value = json.loads(text(run([self.ssh, *self.ssh_options, self.plan['server'], command],
+                                        input_data=script, env=self.git_env)))
         validate_catalog(value)
         return value
 
@@ -569,12 +582,24 @@ def copy_protected(old, incoming, names):
     return protected
 
 
+def checkout_sources(catalog, plan):
+    """Resolve the same managed folders for preview and installation."""
+    configured = {s['repository']: s for s in plan['sources'] if s['from'] == 'git'}
+    result = {}
+    for item in catalog['repositories']:
+        identity = item['repository']
+        owner, repository = identity.split('/')
+        result[identity] = configured.get(identity) or dict(
+            repository=identity, folder='Repositories/' + owner + '/' + repository[:-4], **{'from': 'git'})
+    return result
+
+
 def stage_library(catalog, plan, transport, data, recovery, stage, only):
     library = stage / 'library'
     library.mkdir()
     mirror = library / 'Forgejo Mirror'
     mirror.mkdir()
-    sources = {s['repository']: s for s in plan['sources'] if s['from'] == 'git'}
+    sources = checkout_sources(catalog, plan)
     result, names, preconditions = [], set(), {
         'Forgejo Mirror': tree_state(within(data, 'Forgejo Mirror')),
         'Repositories': stable_state(within(data, 'Repositories'))}
@@ -598,8 +623,7 @@ def stage_library(catalog, plan, transport, data, recovery, stage, only):
             raise SyncError('Forgejo changed during clone: ' + identity)
         if transport.ssh_command:
             git(target, 'config', 'core.sshCommand', transport.ssh_command)
-        source = sources.get(identity) or dict(repository=identity, folder='Repositories/' + owner + '/' + repository[:-4],
-                                               **{'from': 'git'})
+        source = sources[identity]
         folder = source['folder']
         if folder.casefold() in names:
             raise SyncError('Repository destination collision')
@@ -845,12 +869,18 @@ def execute(args):
     only = {name.strip() for name in args.only.split(',') if name.strip()}
     if args.only and not only:
         raise SyncError('Empty -Only selection refused')
-    transport = Transport(app, data, plan, args.rclone, args.ssh, args.catalog)
+    transport = Transport(app, data, plan, args.rclone, args.ssh, args.catalog, args.hybrid_kex)
     print('INVENTORY: reading MAIN VPS repository catalog', flush=True)
     catalog = transport.catalog()
+    folders = {s['folder'] for s in checkout_sources(catalog, plan).values()}
+    folders.update(s['folder'] for s in plan['sources'] if s['from'] != 'git')
+    unknown = only - folders - {'Forgejo Mirror', 'Snapshots', 'Repositories'}
+    if unknown:
+        raise SyncError('Unknown -Only folders: ' + ', '.join(sorted(unknown)))
     if args.what_if:
         print('DRY RUN: no local files/configs/ACLs are changed')
         print('Discovered repositories:', len(catalog['repositories']))
+        print('Managed folders:', json.dumps(sorted(only or folders), ensure_ascii=False))
         print('Recovery: latest daily/manual, all payloads; old snapshots are retained')
         print('MIR: verified server copies replace library folders; local extras and successful rollback copies are removed')
         for item in catalog['repositories']:
@@ -863,7 +893,7 @@ def execute(args):
         if tree_state(plan_path) != plan_before:
             plan_before = tree_state(plan_path)
             plan = load_plan(plan_path)
-            transport = Transport(app, data, plan, args.rclone, args.ssh, args.catalog)
+            transport = Transport(app, data, plan, args.rclone, args.ssh, args.catalog, args.hybrid_kex)
             catalog = transport.catalog()
         identifier = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + uuid.uuid4().hex[:8]
         stage = within(data, 'Recovery/sync-all/sync-all-' + identifier)
@@ -949,6 +979,7 @@ def main():
     parser.add_argument('--root', required=True)
     parser.add_argument('--rclone', default='rclone')
     parser.add_argument('--ssh', default='ssh')
+    parser.add_argument('--hybrid-kex', default='', help='Exact hybrid KEX allowlist from the selected client')
     parser.add_argument('--only', default='')
     parser.add_argument('--what-if', action='store_true')
     parser.add_argument('--snapshot', help='Existing canonical archive with adjacent .sha256; no R2 download')

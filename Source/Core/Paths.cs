@@ -11,8 +11,8 @@ namespace AudionSyncTools.Core;
 ///   Runs\               the wrappers - every button of the window is one of them
 ///   Tools\              rclone, the terminal
 ///   config\             gui-settings.json (the look and the choices), profile.json (where the data folder is)
-///   logs\               the journal of the window, a file per day
-///   ._runtime\          throwaway: the cache of rclone, build stages
+///   ._runtime\          disposable build stages
+///   DATA\logs\          journal and crash reports
 /// The working files of the connections and every secret live in the data folder of the machine
 /// ("Audion Backup Laptop"), never here - see DataRoot.
 /// </summary>
@@ -60,7 +60,8 @@ public static class Paths
     {
         get
         {
-            var dir = Path.Combine(Released ? Root : App, "logs");
+            if (!DataRoot.Chosen) throw new InvalidOperationException("No DATA for journal");
+            var dir = DataRoot.File_("logs");
             Directory.CreateDirectory(dir);
             return dir;
         }

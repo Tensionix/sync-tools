@@ -212,7 +212,7 @@ protected secrets are not cleaned. Temporary old copies are removed after verifi
 **._runtime is disposable.** With the program closed and CLI operations finished,
 it can be deleted both here and in DATA. Cloud sessions and BISYNC belong only to
 DATA/config; recovery journals and backup settings belong to DATA/Recovery. Legacy
-files migrate with hash checks: [SYNC ALL](SYNC_ALL_EN.md#deleting-_runtime).
+files migrate with hash checks: [SYNC ALL](SYNC_ALL_EN.md).
 
 **A button calls a wrapper.** Nothing must happen in the window that cannot be
 done from a console — otherwise the window and the wrappers drift apart.

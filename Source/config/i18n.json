@@ -1,4 +1,7 @@
 {
+ "[окно] не удалось выбрать OpenSSH. Проверь SSH/SFTP в SETUP.": {
+  "en": "[window] Could not select OpenSSH. Check SSH/SFTP in SETUP."
+ },
  "проверить связь": {
   "en": "check connection"
  },
@@ -323,8 +326,8 @@
  "ОТКУДА: {0}": {
   "en": "FROM: {0}"
  },
- "КУДА  : r2:audion-backup/Projects": {
-  "en": "TO  : r2:audion-backup/Projects"
+ "КУДА  : {0}": {
+  "en": "TO  : {0}"
  },
  "Уйдут приватные архивы Build-стека. Старые снимки в R2 bucket вытесняются по очереди.": {
   "en": "The private Build-stack archives go out. Older snapshots in the R2 bucket are rotated away."
@@ -608,11 +611,11 @@
  "Выбрать RELEASE — папку с _archives_private_full и _archives_private_git. Путь запоминается.": {
   "en": "Choose RELEASE — the folder with _archives_private_full and _archives_private_git. The path is remembered."
  },
- "Показывает, что поедет в r2:audion-backup/Projects и какие прежние снимки будут убраны. Ничего не заливает.": {
-  "en": "Shows what would go into r2:audion-backup/Projects and which previous snapshots would be removed. Uploads nothing."
+ "Показывает, что поедет в R2 BACKUP/Projects и какие прежние снимки будут убраны. Ничего не заливает.": {
+  "en": "Shows what would go into R2 BACKUP/Projects and which previous snapshots would be removed. Uploads nothing."
  },
- "Заливает приватные архивы Build-стека в r2:audion-backup/Projects/ГГГГ-ММ-ДД. Заливка идёт sync; прежние снимки убираются только после сверки числа файлов и байтов.": {
-  "en": "Uploads the private Build-stack archives into r2:audion-backup/Projects/YYYY-MM-DD. The upload runs as sync; previous snapshots are removed only after the file and byte counts match."
+ "Заливает приватные архивы Build-стека в R2 BACKUP/Projects/ГГГГ-ММ-ДД. Заливка идёт sync; прежние снимки убираются только после сверки числа файлов и байтов.": {
+  "en": "Uploads the private Build-stack archives into R2 BACKUP/Projects/YYYY-MM-DD. The upload runs as sync; previous snapshots are removed only after the file and byte counts match."
  },
  "Собирает ключи этой машины в папку Tunnel\\Export - Export Keys: пары из профиля, ~\\.ssh\\config и два файла R2. Это export-keys.cmd; golden copy Tunnel\\SSH не трогает никогда.": {
   "en": "Collects this machine's keys into the Tunnel\\Export folder - Export Keys: the pairs from the profile, ~\\.ssh\\config and the two R2 files. This is export-keys.cmd; it never touches the Tunnel\\SSH golden copy."
@@ -2483,8 +2486,8 @@
  "Как связь воплощается в соединении: терминал к любой машине или роутеру, RDP, ROUTER WEB и SOCKS, выбор программы терминала. Панели те же, что в TUNNEL, — файлы машин.": {
   "en": "How the connection turns into a session: a terminal to any machine or router, RDP, ROUTER WEB and SOCKS, the choice of terminal program. The panels are the same as in TUNNEL — the machines' files."
  },
- "Где лежат копии: ночные снимки MAIN VPS и R2 bucket Cloudflare. Отсюда обновляют зеркало (SYNC ALL) и отправляют приватные архивы Build-стека (PRIVATE BACKUP). В панелях — снимки в R2, папка данных и R2 bucket audion-backup, audion-releases, audion-share.": {
-  "en": "Where the copies live: the nightly MAIN VPS snapshots and the Cloudflare R2 buckets. From here the mirror is refreshed (SYNC ALL) and the private Build-stack archives are sent (PRIVATE BACKUP). In the panels — the snapshots in R2, the data folder and the audion-backup, audion-releases, audion-share buckets."
+ "Где лежат копии: ночные снимки MAIN VPS и R2 bucket Cloudflare. Отсюда обновляют зеркало (SYNC ALL) и отправляют приватные архивы Build-стека (PRIVATE BACKUP). В панелях — снимки в R2, папка данных и R2 bucket BACKUP, RELEASES, SHARE.": {
+  "en": "Where the copies live: the nightly MAIN VPS snapshots and the Cloudflare R2 buckets. From here the mirror is refreshed (SYNC ALL) and the private Build-stack archives are sent (PRIVATE BACKUP). In the panels — the snapshots in R2, the data folder and the BACKUP, RELEASES, SHARE buckets."
  },
  "→ Tunnel\\Bin": {
   "en": "→ Tunnel\\Bin"

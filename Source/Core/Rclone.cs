@@ -42,8 +42,8 @@ public static class Rclone
 
     public static List<string> BaseArgs()
     {
-        var cache = Path.Combine(Paths.State, "rclone-cache");
-        try { Directory.CreateDirectory(cache); } catch { }
+        var cache = DataRoot.File_(Path.Combine("._runtime", "rclone-cache"));
+        if (DataRoot.Chosen) Directory.CreateDirectory(cache);
         return new List<string> { "--config", ConfigPath, "--cache-dir", cache };
     }
 
@@ -53,10 +53,23 @@ public static class Rclone
         var env = new Dictionary<string, string>
         {
             ["AWS_SHARED_CREDENTIALS_FILE"] = CredentialsPath,
+            ["AWS_CONFIG_FILE"] = "NUL",
+            ["AWS_EC2_METADATA_DISABLED"] = "true",
             ["RCLONE_S3_NO_CHECK_BUCKET"] = "true",
         };
         foreach (var (name, value) in SessionEnv) env[name] = value;
         return env;
+    }
+
+    // Inherited profiles and remote overrides take precedence over the selected DATA.
+    // Add only the current job's session variables after clearing ambient overrides.
+    public static void SetEnvironment(ProcessStartInfo info, IReadOnlyDictionary<string, string> variables)
+    {
+        foreach (var name in new List<string>(info.Environment.Keys))
+            if (name.StartsWith("RCLONE_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("AWS_", StringComparison.OrdinalIgnoreCase))
+                info.Environment.Remove(name);
+        foreach (var (name, value) in variables) info.Environment[name] = value;
     }
 
     /// <summary>A job of the queue: the base arguments, the operation, and a progress line for the status every five seconds.</summary>
@@ -108,7 +121,7 @@ public static class Rclone
         };
         foreach (var arg in BaseArgs()) info.ArgumentList.Add(arg);
         foreach (var arg in operation) info.ArgumentList.Add(arg);
-        foreach (var (name, value) in Env()) info.Environment[name] = value;
+        SetEnvironment(info, Env());
 
         Process process;
         try { process = Process.Start(info) ?? throw new InvalidOperationException("no process"); }

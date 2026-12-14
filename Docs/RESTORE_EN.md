@@ -105,6 +105,8 @@ data. MIRROR does not run SSH-KEYSCAN — the trust is taken from DATA only.
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror -Check -NoPause
 .\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine"
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine" -CapabilitiesOnly
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine" -EffectiveFor example-route
 ```
 
 `-Mirror -Check` shows what will leave C: and changes nothing. `-Mirror -NoPrompt`
@@ -116,6 +118,27 @@ Code 0 means the chosen mode finished successfully; 1 — an error of a local
 step; 2 — the local steps are done, but the connection check did not pass in full.
 To replace the routes separately: `Runs\import-keys.cmd -Root ... -RestoreConfig`.
 `-Force` still refers to differing key files, not to the SSH config.
+
+SSH/SFTP prints the route table and negotiated SSH settings for each hop in
+the terminal. `-RequireHybridKex` restricts the check to hybrid key exchange.
+`-CapabilitiesOnly` reports the selected executable's local capabilities.
+`-EffectiveFor` adds selected policy fields from the profile for a named alias.
+Profiles containing `Match`, `Include`, or active hostname canonicalization
+return the reason local policy inspection was skipped.
+
+IMPORT KEYS and EXPORT KEYS support legacy `<name>.pub` / `<name>_ed25519`
+pairs and a shared basename for new pairs. Both halves are staged and verified
+before installation. An existing pair of a different type is preserved even
+with `-Force`. In the CLI `Engine/Scripts/New-ClientKey.ps1`, `-Type` accepts
+`ed25519` (default), `ecdsa-p384`, and `mldsa44-ed25519`. ML-DSA requires a
+selected OpenSSH installation that supports the current format.
+
+The SSHD archive stores both halves of each pair, including compound names,
+in a version 1 manifest with SHA-256 hashes. Restore checks the hashes, pairs,
+and compatibility with the installed sshd. A new key type needs a compatible
+server binary before restore. Regular RESTORE stops on a conflict. MIRROR
+backs up the previous identity before replacement and rolls it back if
+installation fails.
 
 ## Checking the implementation
 

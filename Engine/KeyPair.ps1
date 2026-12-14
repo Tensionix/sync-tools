@@ -1,103 +1,114 @@
-﻿<#
-    Пары ключей ssh без пароля - одним способом на всю программу.
+﻿# SSH key types, associations and validation shared by client and host recovery.
+. (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
 
-    Способ был один, а мест создания - два: ключ машины заводило окно, ключ
-    REVERSE SSH TUN - Setup-SshBeacon.ps1, и сценарий звал ssh-keygen по-своему. Под
-    PowerShell 7 `-N '""'` отдаёт ssh-keygen две кавычки, и тот берёт их за
-    пароль: ключ создан, код выхода ноль, а держатель канала с BatchMode на нём
-    молча виснет. Поэтому функции живут здесь, и их дот-сорсят и окно, и
-    сценарии.
-#>
+function Read-AbkPublicKey {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    $line = Get-Content -LiteralPath $Path -Encoding UTF8 -TotalCount 1
+    $match = [regex]::Match([string]$line, '^(ssh-ed25519|ssh-rsa|ssh-dss|ecdsa-sha2-nistp(?:256|384|521)|(?:sk-ssh-ed25519|sk-ecdsa-sha2-nistp256)@openssh\.com|ssh-mldsa44-ed25519(?:@openssh\.com)?)\s+([A-Za-z0-9+/]+={0,3})(?:\s|$)')
+    if (-not $match.Success) { return $null }
+    [pscustomobject]@{ Type=$match.Groups[1].Value; Body=$match.Groups[2].Value }
+}
+
+function Find-AbkPrivateHalf {
+    param([IO.FileInfo]$PublicFile)
+    $exact = Join-Path $PublicFile.DirectoryName $PublicFile.BaseName
+    $candidates = @($exact)
+    # Older CLIENTS layouts gave the public half a different basename.
+    $legacy = Join-Path $PublicFile.DirectoryName ($PublicFile.BaseName + '_ed25519')
+    if ($PublicFile.BaseName -notlike '*_ed25519' -and (Test-Path -LiteralPath $legacy -PathType Leaf)) {
+        $pub = Read-AbkPublicKey -Path $PublicFile.FullName
+        if ($pub.Type -ne 'ssh-ed25519') { throw ('Legacy SSH association requires an Ed25519 public key: ' + $PublicFile.Name) }
+        $candidates += $legacy
+    }
+    $found = @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+    if ($found.Count -gt 1) { throw ('Ambiguous SSH key pair: ' + $PublicFile.Name) }
+    if ($found.Count) { return $found[0] }
+    return ''
+}
+
+function Test-AbkKeyPair {
+    param([string]$PrivatePath, [string]$PublicPath, [string]$Keygen, [switch]$Unencrypted)
+    $pub = Read-AbkPublicKey -Path $PublicPath
+    if (-not $pub -or -not (Test-Path -LiteralPath $PrivatePath -PathType Leaf)) {
+        return [pscustomobject]@{ Ok=$false; Type=''; Issue='missing or unsupported public key' }
+    }
+    $derived = Invoke-AbkOpenSshLocal -File $Keygen -Arguments @('-y','-P','','-f',$PrivatePath) -TimeoutSeconds 15
+    $parts = $derived.Out.Trim() -split '\s+'
+    if ($derived.Code -eq 0) {
+        $ok = $parts.Count -ge 2 -and $parts[0] -ceq $pub.Type -and $parts[1] -ceq $pub.Body
+        return [pscustomobject]@{ Ok=$ok; Type=$pub.Type; Issue=$(if (-not $ok) { 'private and public halves differ' }) }
+    }
+    if (-not $Unencrypted -and $derived.Err -match '(?i)incorrect passphrase' -and
+        -not (Test-Path -LiteralPath ($PrivatePath + '.pub'))) {
+        # The staged private file stands alone. With a .pub alongside it,
+        # ssh-keygen -l could return the fingerprint of that file instead.
+        $fingerprint = Invoke-AbkOpenSshLocal $Keygen @('-l','-f',$PrivatePath) 15
+        $expected = Invoke-AbkOpenSshLocal $Keygen @('-l','-f',$PublicPath) 15
+        $actualHash = [regex]::Match($fingerprint.Out, 'SHA256:[A-Za-z0-9+/]+').Value
+        $publicHash = [regex]::Match($expected.Out, 'SHA256:[A-Za-z0-9+/]+').Value
+        if ($fingerprint.Code -eq 0 -and $expected.Code -eq 0 -and $actualHash -and $actualHash -ceq $publicHash) {
+            return [pscustomobject]@{ Ok=$true; Type=$pub.Type; Issue='' }
+        }
+    }
+    $issue = if ($derived.TimedOut) { 'private key validation timed out' } else { 'private key cannot be verified by the selected ssh-keygen' }
+    [pscustomobject]@{ Ok=$false; Type=$pub.Type; Issue=$issue }
+}
 
 function Test-AbkKeyOpens {
-    <#
-        Открывается ли приватный ключ без пароля: из него обязан выводиться
-        публичный, без единого вопроса. Сам публичный ключ остаётся в
-        переменной и никуда не печатается.
-
-        Пустой пароль передаётся явно, `-P ""`. Закрытый стандартный ввод
-        ssh-keygen не останавливает: пароль он спрашивает у консоли, и на ключе
-        с паролем прежняя проверка висела, пока процесс не снимут руками. С
-        `-P ""` такой ключ отвергается сразу, кодом 255. На случай иного
-        ssh-keygen у проверки есть и предел времени: не уложилась - ключ не
-        годится, процесс снимается вместе с дочерним.
-
-        Зовём через cmd: Windows PowerShell 5.1 теряет пустую строку при
-        передаче нативной программе.
-    #>
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [int]$TimeoutSeconds = 15
-    )
-
-    if (-not (Test-Path -LiteralPath $Path)) { return $false }
-
-    $was = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    $process = $null
+    param([Parameter(Mandatory)][string]$Path, [int]$TimeoutSeconds = 15, [string]$DataRoot = '')
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     try {
-        $info = New-Object System.Diagnostics.ProcessStartInfo
-        $info.FileName = 'cmd.exe'
-        $info.Arguments = '/d /c ssh-keygen -y -P "" -f "{0}" 2>&1' -f $Path
-        $info.UseShellExecute = $false
-        $info.CreateNoWindow = $true
-        $info.RedirectStandardInput = $true
-        $info.RedirectStandardOutput = $true
-        $process = [System.Diagnostics.Process]::Start($info)
-        $process.StandardInput.Close()
-        $reading = $process.StandardOutput.ReadToEndAsync()
-        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-            & taskkill.exe /PID $process.Id /T /F 2>&1 | Out-Null
-            return $false
-        }
-        $derived = $reading.Result
-        return ($process.ExitCode -eq 0 -and "$derived" -match '(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9]+) ')
-    } catch {
-        return $false
-    } finally {
-        if ($process) { $process.Dispose() }
-        $ErrorActionPreference = $was
+        $tools = Resolve-AbkOpenSsh -DataRoot $DataRoot -Require ssh-keygen
+        $answer = Invoke-AbkOpenSshLocal $tools.Keygen @('-y','-P','','-f',$Path) $TimeoutSeconds
+        return ($answer.Code -eq 0 -and $answer.Out -match '^(ssh-|ecdsa-)[A-Za-z0-9@.-]+\s+[A-Za-z0-9+/]+=*')
+    } catch { return $false }
+}
+
+function Get-AbkClientKeyFormat {
+    param([ValidateSet('ed25519','ecdsa-p384','mldsa44-ed25519')][string]$Type)
+    switch ($Type) {
+        'ed25519' { @{ Public='ssh-ed25519'; Arguments=@('-t','ed25519') } }
+        'ecdsa-p384' { @{ Public='ecdsa-sha2-nistp384'; Arguments=@('-t','ecdsa','-b','384') } }
+        'mldsa44-ed25519' { @{ Public='ssh-mldsa44-ed25519'; Arguments=@('-t','mldsa44-ed25519') } }
     }
 }
 
 function New-AbkKeyPair {
-    <#
-        Пара ключей без пароля - и проверка, что она такой вышла.
-
-        Зовём через cmd: Windows PowerShell 5.1 теряет пустую строку при
-        передаче нативной программе («Too many arguments»), а `-N '""'`
-        отдаёт ssh-keygen две кавычки, и тот берёт их за пароль. Ключ при
-        этом создаётся и выглядит целым; негодность вскрывается позже, когда
-        автоматика молча виснет на вводе.
-
-        Поэтому проверяем сразу: из закрытой половины обязана выводиться
-        открытая, без единого вопроса. Негодную пару удаляем - её создали
-        только что, и ничего, кроме неё, она не заменяла.
-    #>
     param(
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$Comment
+        [Parameter(Mandatory)][string]$Comment,
+        [ValidateSet('ed25519','ecdsa-p384','mldsa44-ed25519')][string]$Type = 'ed25519',
+        [string]$DataRoot = ''
     )
-
-    $was = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
+    if ((Test-Path -LiteralPath $Path) -or (Test-Path -LiteralPath ($Path + '.pub'))) {
+        return @{ Ok=$false; Said=@('A destination half already exists') }
+    }
+    $format = Get-AbkClientKeyFormat $Type
+    $stage = $Path + '.pending-' + [guid]::NewGuid().ToString('N')
+    $privateMoved = $false
     try {
-        $line = 'ssh-keygen -t ed25519 -f "{0}" -N "" -C "{1}" 2>&1' -f $Path, $Comment
-        $said = & cmd.exe /c $line
+        $tools = Resolve-AbkOpenSsh -DataRoot $DataRoot -Require ssh-keygen
+        if ($format.Public -cnotin @(Get-AbkOpenSshCapability $tools.Ssh 'key')) {
+            return @{ Ok=$false; Said=@('Unsupported key type in selected OpenSSH: ' + $format.Public) }
+        }
+        # The native argument builder preserves a true empty argument on PS 5.1.
+        $answer = Invoke-AbkOpenSshLocal $tools.Keygen ($format.Arguments + @('-q','-f',$stage,'-N','','-C',$Comment)) 30
+        if ($answer.Code -ne 0) { return @{ Ok=$false; Said=@('ssh-keygen failed (exit ' + $answer.Code + ')') } }
+        $verified = Test-AbkKeyPair $stage ($stage + '.pub') $tools.Keygen -Unencrypted
+        if (-not $verified.Ok -or $verified.Type -cne $format.Public) {
+            return @{ Ok=$false; Said=@('Generated SSH key pair did not match the requested format') }
+        }
+        [IO.File]::Move($stage, $Path)
+        $privateMoved = $true
+        [IO.File]::Move(($stage + '.pub'), ($Path + '.pub'))
+        return @{ Ok=$true; Said=@(); Type=$verified.Type }
+    } catch {
+        if ($privateMoved) { [IO.File]::Move($Path,$stage) }
+        return @{ Ok=$false; Said=@($_.Exception.Message) }
     } finally {
-        $ErrorActionPreference = $was
+        foreach ($file in $stage, ($stage + '.pub')) {
+            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+        }
     }
-
-    if (-not (Test-Path -LiteralPath $Path)) {
-        return @{ Ok = $false; Said = @($said) }
-    }
-
-    if (-not (Test-AbkKeyOpens -Path $Path)) {
-        # Ключ с паролем автоматике не годится: спросить его некому.
-        Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath ($Path + '.pub') -Force -ErrorAction SilentlyContinue
-        return @{ Ok = $false; Said = @($said) }
-    }
-
-    return @{ Ok = $true; Said = @($said) }
 }

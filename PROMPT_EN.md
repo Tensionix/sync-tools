@@ -1,5 +1,7 @@
 ﻿# A prompt for an assistant: setting up Audion Sync Tools on a new machine
 
+For an existing installation use [SKILL.md](SKILL.md) and the [chat commands](Docs/AGENT_EN.md). This prompt covers initial setup.
+
 This file is what to show a language model when it helps you install the
 program on yet another computer. First the ready-made request, then the
 reference: what happens at every step and where it all ends. The Russian

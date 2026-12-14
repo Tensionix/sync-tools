@@ -49,6 +49,7 @@ function Reset-Lab {
     [IO.File]::WriteAllText($script:SetupLogFile, '')
 }
 function Test-BeaconConsole { return $script:Interactive }
+$ssh = 'ssh'
 function ssh {
     $argv = @($args)
     $script:Calls.Add($argv)

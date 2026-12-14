@@ -1,4 +1,5 @@
 ﻿# Shared SSH-KEYSCAN worker. No GUI objects or user SSH configuration writes.
+. (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
 function Initialize-AbkHostScanLifetime {
     # The worker owns this job. Closing/killing it also closes every ssh/proxy child.
     if (-not ('Abk.HostScanJob' -as [type])) {
@@ -38,8 +39,7 @@ namespace Abk {
 
 function ConvertTo-AbkScanArgument {
     param([string]$Value)
-    # Windows command-line quoting; no shell, so $, &, and | stay literal.
-    '"' + ([regex]::Replace([regex]::Replace($Value, '(\\*)"', '$1$1\"'), '(\\+)$', '$1$1')) + '"'
+    ConvertTo-AbkNativeArgument $Value
 }
 
 function Invoke-AbkHostScanBatch {
@@ -60,6 +60,10 @@ function Invoke-AbkHostScanBatch {
             $process.StartInfo.RedirectStandardInput = $true
             $process.StartInfo.RedirectStandardOutput = $true
             $process.StartInfo.RedirectStandardError = $true
+            if ($request.WorkingDirectory) { $process.StartInfo.WorkingDirectory = $request.WorkingDirectory }
+            if ($request.SshDirectory) {
+                $process.StartInfo.EnvironmentVariables['PATH'] = $request.SshDirectory + [IO.Path]::PathSeparator + $env:PATH
+            }
             try {
                 [void]$process.Start()
                 $process.StandardInput.Close()
@@ -181,17 +185,16 @@ function Save-AbkScannedHosts {
 }
 
 function Update-AbkHostKeys {
-    param($Targets, [string]$Path, [switch]$Force, [ValidateRange(1,30)][int]$TimeoutSeconds=5,
+    param($Targets, [string]$Path, [string]$DataRoot, [switch]$Force, [ValidateRange(1,30)][int]$TimeoutSeconds=5,
         [scriptblock]$Say = { param($Text) Write-Host $Text })
     $plan = @(Get-AbkHostScanPlan -Targets $Targets)
-    $scanner = (Get-Command ssh-keyscan.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    $ssh = (Get-Command ssh.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $tools = Resolve-AbkOpenSsh -DataRoot $DataRoot -Require ssh-keyscan
     & $Say ('SSH-KEYSCAN: {0} hosts in parallel, up to {1}s per pass' -f $plan.Count,$TimeoutSeconds)
     # Windows ssh-keyscan holds one connection to a remote sshd until -T even
     # after all keys arrived. With -T equal to the batch wait it was killed
     # together with the keys, so LAPTOP and the router never got scanned.
     $scanWait = [Math]::Max(1, $TimeoutSeconds - 2)
-    $requests = @($plan | ForEach-Object { [pscustomobject]@{ Key=$_.Key; File=$scanner;
+    $requests = @($plan | ForEach-Object { [pscustomobject]@{ Key=$_.Key; File=$tools.Keyscan;
         Arguments=@('-T',[string]$scanWait,'-p',[string]$_.Port,'--',$_.Host) } })
     $answers = Invoke-AbkHostScanBatch -Requests $requests -TimeoutSeconds $TimeoutSeconds
     $fallback = @()
@@ -204,7 +207,7 @@ function Update-AbkHostKeys {
         # `audion-vps`, which is exactly what this scan has to write. Windows
         # ssh-keyscan 9.5 cannot finish sntrup761 KEX, so this is its only way.
         $alias = if ($item.Port -eq 22) { @('-o',('HostKeyAlias='+$item.Host)) } else { @() }
-        $fallback += [pscustomobject]@{ Key=$item.Key; File=$ssh; Arguments=(@('-o','BatchMode=yes',
+        $fallback += [pscustomobject]@{ Key=$item.Key; File=$tools.Ssh; SshDirectory=$tools.Directory; Arguments=(@('-o','BatchMode=yes',
             '-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ClearAllForwardings=yes',
             '-o',('ConnectTimeout='+$TimeoutSeconds),'-o','ConnectionAttempts=1') + $alias + @('--',$item.Ssh,$command)) }
     }

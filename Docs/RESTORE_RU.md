@@ -105,6 +105,8 @@ Enter пропускает. Один ли пароль у всех роутер�
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror
 .\Tunnel\RemoteDesktop\restore-machine.cmd -Root "D:\Data\This machine" -Mirror -Check -NoPause
 .\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine"
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine" -CapabilitiesOnly
+.\Tunnel\RemoteDesktop\test-restored-routes.cmd -Root "D:\Data\This machine" -EffectiveFor example-route
 ```
 
 `-Mirror -Check` показывает, что уйдёт с C:, и ничего не меняет. `-Mirror -NoPrompt`
@@ -116,6 +118,27 @@ Enter пропускает. Один ли пароль у всех роутер�
 шага; 2 — локальные шаги завершены, но проверка связи не прошла полностью.
 Отдельно заменить маршруты: `Runs\import-keys.cmd -Root ... -RestoreConfig`.
 `-Force` по-прежнему относится к отличающимся файлам ключей, а не к SSH config.
+
+SSH/SFTP показывает в терминале таблицу маршрутов и согласованные параметры SSH
+по переходам. `-RequireHybridKex` ограничивает проверку гибридным обменом.
+`-CapabilitiesOnly` выдаёт возможности выбранного бинарника локально.
+`-EffectiveFor` дополнительно показывает выбранные поля политики из профиля
+для указанного alias. Если в конфиге есть `Match`, `Include` или активная
+канонизация имён, вывод содержит причину отказа от локальной проверки.
+
+IMPORT KEYS и EXPORT KEYS поддерживают прежнюю пару `<name>.pub` и
+`<name>_ed25519`, а для новых пар используют общий basename. Перед установкой
+обе половины проверяются в staging. Пара другого типа остаётся на месте даже
+при `-Force`. В CLI `Engine/Scripts/New-ClientKey.ps1` параметр `-Type`
+принимает `ed25519` (по умолчанию), `ecdsa-p384` и `mldsa44-ed25519`.
+Для ML-DSA требуется поддержка актуального формата выбранным OpenSSH.
+
+Хранилище SSHD сохраняет обе половины каждой пары, включая составные имена,
+через manifest версии 1 с SHA-256. При восстановлении проверяются хеши, пары и
+совместимость с установленным sshd. Новому типу нужен совместимый серверный
+бинарник до восстановления. Обычный RESTORE останавливается при конфликте.
+В MIRROR предыдущая идентичность сохраняется в резервной копии до замены и
+возвращается на место при ошибке установки.
 
 ## Проверка реализации
 

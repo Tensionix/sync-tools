@@ -45,6 +45,8 @@ Import-Module (Join-Path $AppRoot 'Engine\BackupEngine.psm1') -Force -DisableNam
 . (Join-Path $AppRoot 'Engine\Targets.ps1')
 Import-Module (Join-Path $AppRoot 'Engine\BackupRclone.psm1') -Force -DisableNameChecking
 $data = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
+. (Join-Path $AppRoot 'Engine\OpenSshTools.ps1')
+$selectedSsh = Resolve-AbkOpenSsh -DataRoot $data
 
 $template = Join-Path $AppRoot 'config\rclone.sample.conf'
 $path = Get-AbkWorkPath -AppRoot $AppRoot -Rel 'config\rclone\rclone.conf' -DataRoot $data
@@ -66,7 +68,7 @@ $keys = Join-Path $HOME '.ssh'
 # a transport with silent panels. An unfilled label, on the contrary, is named aloud.
 $machineKey = ''
 $serverKey = '~/.ssh/audion_vps_root_ed25519'
-$own = Get-AbkMachineKey -Store (Join-Path $data 'Tunnel\SSH\clients') -SshDir $keys -Preferred $ClientName
+$own = Get-AbkMachineKey -Store (Join-Path $data 'Tunnel\SSH\clients') -SshDir $keys -Preferred $ClientName -DataRoot $data
 foreach ($name in @($own)) {
     if ($name -and (Test-Path -LiteralPath (Join-Path $keys $name))) { $machineKey = '~/.ssh/' + $name; break }
 }
@@ -96,8 +98,8 @@ function Port($entry) { $(if ($entry.sshPort) { [int]$entry.sshPort } else { 22 
 
 $secondVps = Get-AbkSecondVps -AppRoot $AppRoot -DataRoot $data
 # Each name is checked apart: the direct one does not vouch for the one over cloudflared.
-$secondKnown = Test-AbkSshHost -Name $secondVps.SshHost
-$secondCfKnown = Test-AbkSshHost -Name $secondVps.SshHostCf
+$secondKnown = Test-AbkSshHost -Name $secondVps.SshHost -DataRoot $data
+$secondCfKnown = Test-AbkSshHost -Name $secondVps.SshHostCf -DataRoot $data
 $values = @{
     R2_ACCOUNT         = $Account
     R2_PROFILE         = $(if ($Profile) { $Profile } else { 'audion_r2' })
@@ -125,6 +127,7 @@ $values = @{
     SERVER_SSH_HOST    = [string]$targets.server.sshHost
     SECOND_SSH_HOST    = $(if ($secondKnown) { $secondVps.SshHost } else { '' })
     SECOND_SSH_HOST_CF = $(if ($secondCfKnown) { $secondVps.SshHostCf } else { '' })
+    SSH_CLIENT        = '"' + $selectedSsh.Ssh.Replace('\','/') + '" -o StrictHostKeyChecking=yes -o UpdateHostKeys=no'
     KNOWN_HOSTS        = (Get-AbkWorkPath -AppRoot $AppRoot -Rel 'config\rclone\known_hosts' -DataRoot $data) -replace '\\', '/'
 }
 

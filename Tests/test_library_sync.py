@@ -113,7 +113,7 @@ class LibraryTests(unittest.TestCase):
     def args(self, **kwargs):
         return argparse.Namespace(app=str(APP), root=str(self.data), catalog=str(self.catalog_path),
             snapshot=str(self.snapshot), rclone='NEVER-RUN-RCLONE', ssh='NEVER-RUN-SSH',
-            only=kwargs.get('only', ''), what_if=kwargs.get('what_if', False))
+            hybrid_kex='', only=kwargs.get('only', ''), what_if=kwargs.get('what_if', False))
 
     def clone_old(self):
         target = self.data / 'Project'
@@ -261,6 +261,9 @@ class LibraryTests(unittest.TestCase):
     def test_dry_run_zero_data_writes(self):
         before = sync.tree_state(self.data)
         sync.execute(self.args(what_if=True))
+        sync.execute(self.args(only='Project', what_if=True))
+        with self.assertRaisesRegex(sync.SyncError, 'Unknown -Only'):
+            sync.execute(self.args(only='Typo', what_if=True))
         self.assertEqual(sync.tree_state(self.data), before)
 
     def test_only_unknown_refused_and_only_project_does_not_replace_mirrors(self):
@@ -472,6 +475,24 @@ class LibraryTests(unittest.TestCase):
         self.assertIn(expected, options)
         self.assertIn('StrictHostKeyChecking=yes', options)
         self.assertIn('UpdateHostKeys=no', options)
+
+    def test_git_and_jump_pin_the_same_ssh_and_policy(self):
+        put(self.data / 'Tunnel/key', 'fixture, never used for connection')
+        put(self.data / 'Tunnel/known', 'fixture host trust')
+        ssh = self.root / 'Набор OpenSSH' / 'ssh.exe'
+        hybrid = 'sntrup761x25519-sha512@openssh.com'
+        transport = sync.Transport(APP, self.data, self.plan, 'unused', ssh, hybrid_kex=hybrid)
+        git_call = shlex.split(transport.git_env['GIT_SSH_COMMAND'])
+        self.assertEqual(git_call[0], ssh.as_posix())
+        jump = next(value.removeprefix('ProxyCommand=') for value in git_call if value.startswith('ProxyCommand='))
+        jump_call = shlex.split(jump)
+        self.assertEqual(jump_call[0], ssh.as_posix())
+        self.assertEqual(jump_call[-3:], ['-W', '[%h]:%p', self.plan['server']])
+        for option in ('StrictHostKeyChecking=yes', 'UpdateHostKeys=no', 'BatchMode=yes', 'KexAlgorithms=' + hybrid):
+            self.assertIn(option, git_call)
+            self.assertIn(option, jump_call)
+            self.assertIn(option, transport.ssh_options)
+        self.assertNotIn('-i', jump_call)
 
     def test_interrupted_download_keeps_previous_snapshot_and_sources(self):
         old = self.clone_old()

@@ -49,6 +49,7 @@ if (-not $Root) {
     . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
     $Root = Get-AbkDataRootPath -AppRoot $AppRoot
 }
+. (Join-Path $AppRoot 'Engine\SshKeyStorage.ps1')
 $Tunnel = Join-Path $Root 'Tunnel'
 $Export = Join-Path $Tunnel 'Export'
 $SshDir = Join-Path $HOME '.ssh'
@@ -59,7 +60,7 @@ $RcloneDir = Join-Path $Root 'config\rclone'
 
 $Taken = 0
 $Kept = 0
-$Open = 0
+$Failed = 0
 
 function Write-Step {
     param([string]$Text)
@@ -72,24 +73,11 @@ function Write-Note {
     Write-Host "  $Text" -ForegroundColor $Colour
 }
 
-function Protect-KeyFile {
-    # Наследование снимается, доступ остаётся у одного пользователя. Копия,
-    # положенная в папку на диске с общими правами, наследует их — и ssh такой
-    # ключ молча отвергает, жалуясь на «unprotected private key file».
-    # Отказ icacls - несделанное дело, а не строка, которой никто не видит: функция
-    # отвечает, закрыт ли ключ, и сценарий с незакрытым ключом кончается ошибкой.
-    param([string]$Path)
-    $me = (& whoami).Trim()
-    & icacls $Path /inheritance:r /grant:r "${me}:F" | Out-Null
-    return ($LASTEXITCODE -eq 0)
-}
-
 function Copy-Secret {
     param(
         [string]$From,
         [string]$To,
         [string]$Title,
-        [switch]$Protect,
         [switch]$Fresh
     )
 
@@ -114,12 +102,7 @@ function Copy-Secret {
     }
 
     Copy-Item -LiteralPath $From -Destination $To -Force
-    if ($Protect -and -not (Protect-KeyFile -Path $To)) {
-        Write-Note "taken, but icacls failed to close it - ssh refuses a key left open: $Title" 'Red'
-        $script:Open++
-    } else {
-        Write-Note "taken: $Title" 'Green'
-    }
+    Write-Note "taken: $Title" 'Green'
     $script:Taken++
 }
 
@@ -146,15 +129,24 @@ if (-not (Test-Path -LiteralPath $SshDir)) {
         Write-Note 'no key pairs found in the profile' 'Yellow'
     }
 
+    $tools = if (-not $Check -and $pubs.Count) { Resolve-AbkOpenSsh -DataRoot $Root -Require ssh-keygen }
     foreach ($pub in $pubs) {
-        $private = Join-Path $SshDir ($pub.BaseName)
-        if (-not (Test-Path -LiteralPath $private)) {
-            Write-Note "public key only: $($pub.Name)" 'Yellow'
-            continue
+        try {
+            $private = Find-AbkPrivateHalf -PublicFile $pub
+            if (-not $private) {
+                Write-Note "public key only: $($pub.Name)" 'Yellow'
+                continue
+            }
+            $name = Split-Path -Leaf $private
+            $destination = Join-Path $Export ('SSH\' + $name)
+            $arguments = @{ Private=$private; Public=$pub.FullName; ToPrivate=$destination; ToPublic=($destination + '.pub'); Keygen=$tools.Keygen }
+            $status = Copy-AbkVerifiedKeyPair @arguments -Check:$Check -Force:$Force
+            if ($status -eq 'kept') { $Kept += 2 } elseif ($status -eq 'placed') { $Taken += 2 }
+            Write-Note ("{0}: {1}" -f $status, $name)
+        } catch {
+            $Failed++
+            Write-Note ('failed: ' + $_.Exception.Message) 'Red'
         }
-
-        Copy-Secret -From $private -To (Join-Path $Export "SSH\$($pub.BaseName)") -Title $pub.BaseName -Protect
-        Copy-Secret -From $pub.FullName -To (Join-Path $Export "SSH\$($pub.Name)") -Title $pub.Name
     }
 }
 
@@ -211,9 +203,9 @@ if ($Check) {
     Write-Note "taken into Export Keys: $Taken"
 }
 if ($Kept) { Write-Note "left as it was: $Kept" }
-if ($Open) { Write-Note "failed: $Open - keys left with the permissions of their folder" 'Red' }
+if ($Failed) { Write-Note "failed: $Failed - export is incomplete" 'Red' }
 
 Write-Host ''
 Write-Note 'the folder holds keys: it never goes outside in any form' 'Yellow'
 Write-Note 'on another machine: import-keys.cmd lays Export Keys into place'
-if ($Open) { exit 1 }
+if ($Failed) { exit 1 }

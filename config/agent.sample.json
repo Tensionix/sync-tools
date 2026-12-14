@@ -1,0 +1,13 @@
+{
+  "aliases": {
+    "backup": "r2:example-backup",
+    "daily": "r2:example-backup/daily",
+    "projects": "r2:example-backup/Projects",
+    "media": "r2:example-media",
+    "share": "r2:example-share",
+    "releases": "r2:example-releases",
+    "vault": "r2:example-vault",
+    "reports": "r2:example-bucket/reports",
+    "inbox": "home:Documents/Inbox"
+  }
+}

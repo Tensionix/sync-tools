@@ -11,7 +11,7 @@ $targetsPath = Get-AbkWorkPath -AppRoot $AppRoot -DataRoot $data -Rel 'Tunnel\Re
 $knownPath = Get-AbkWorkPath -AppRoot $AppRoot -DataRoot $data -Rel 'config\rclone\known_hosts'
 Initialize-AbkHostScanLifetime
 $targets = [IO.File]::ReadAllText($targetsPath) | ConvertFrom-Json
-$result = Update-AbkHostKeys -Targets $targets -Path $knownPath -Force:$Force -TimeoutSeconds $TimeoutSeconds
+$result = Update-AbkHostKeys -Targets $targets -Path $knownPath -DataRoot $data -Force:$Force -TimeoutSeconds $TimeoutSeconds
 if ($result.Fresh -eq 0 -and $result.Held -eq 0) { exit 1 }
 . (Join-Path $AppRoot 'Engine\SshProfile.ps1')
 $null = Update-AbkSshProfileTrust -DataRoot $data -SshConfig (Join-Path $HOME '.ssh\config')

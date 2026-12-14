@@ -74,7 +74,7 @@ Write-Host ''
 # «audion-audion-nova».
 foreach ($case in @(
         @{ User = 'Audion'; Computer = 'AUDION-NOVA'; Out = 'audion-nova' },
-        @{ User = 'Audion'; Computer = 'AUDION-BASE'; Out = 'audion-base' },
+        @{ User = 'Sample'; Computer = 'SAMPLE-BASE'; Out = 'sample-base' },
         @{ User = 'Max'; Computer = 'DESKTOP-4F3A'; Out = 'max-desktop-4f3a' },
         @{ User = 'admin'; Computer = 'SRV1'; Out = 'admin-srv1' })) {
     $got = Get-AbkSuggestedName -User $case.User -Computer $case.Computer

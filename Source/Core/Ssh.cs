@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace AudionSyncTools.Core;
@@ -43,7 +44,7 @@ public static class Ssh
             if (raw.TrimStart().StartsWith('#')) continue;
             if (HostLine.Match(raw) is { Success: true } host)
             {
-                // Several names may stand in one Host line: "Host work-ssh audion-work-ssh".
+                // Several names may stand in one Host line: "Host work-ssh sample-work-ssh".
                 foreach (var name in host.Groups[1].Value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries))
                     if (!name.Contains('*') && !name.Contains('?') && !name.StartsWith('!')) names.Add(name.Trim('"'));
                 continue;
@@ -74,11 +75,11 @@ public static class Ssh
     /// counts as known when a Host line names it, or when ssh resolves it to another address or
     /// leads it through a jump.
     /// </summary>
-    public static bool Knows(string name)
+    public static bool Knows(string name, string? client = null)
     {
         if (name.Length == 0) return false;
         if (Names().Contains(name)) return true;
-        if (Resolve(name) is not { } options) return false;
+        if (Resolve(name, client) is not { } options) return false;
         foreach (var jump in new[] { "proxyjump", "proxycommand" })
             if (options.TryGetValue(jump, out var value) && value.Length > 0 && value != "none") return true;
         return options.TryGetValue("hostname", out var resolved) && resolved.Length > 0 && resolved != name;
@@ -95,11 +96,11 @@ public static class Ssh
     }
 
     /// <summary>The options "ssh -G" gives for a name; null when ssh does not answer.</summary>
-    static Dictionary<string, string>? Resolve(string name)
+    static Dictionary<string, string>? Resolve(string name, string? client = null)
     {
         try
         {
-            var info = new ProcessStartInfo("ssh.exe")
+            var info = new ProcessStartInfo(client ?? "ssh.exe")
             {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
@@ -122,5 +123,18 @@ public static class Ssh
             return options;
         }
         catch { return null; }
+    }
+
+    public static string? SelectClient()
+    {
+        var (code, output) = Scripts.Capture(Path.Combine("Engine", "Scripts", "Test-RestoredRoutes.ps1"),
+            new[] { "-CapabilitiesOnly" });
+        if (code != 0) return null;
+        try
+        {
+            using var result = JsonDocument.Parse(output);
+            return result.RootElement.TryGetProperty("Path", out var path) && File.Exists(path.GetString()) ? path.GetString() : null;
+        }
+        catch (JsonException) { return null; }
     }
 }

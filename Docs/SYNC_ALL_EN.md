@@ -74,12 +74,25 @@ for as `py -3`, then `python.exe` on PATH; the Microsoft Store stub does not cou
 version is checked. Without Git or a fitting Python SYNC ALL says at once what to install. The
 wrapper runs under App/AudionPs.exe. No drive letter is hard-coded.
 
+SYNC ALL selects a native Windows OpenSSH installation using `ssh -Q kex` and
+the version. Automatic selection prefers a client with hybrid KEX support.
+Set an explicit installation in `DATA/config/openssh.json`, for example
+`{"clientDirectory":"D:/Tools/OpenSSH"}`. Relative paths start at DATA. The
+same `ssh.exe` opens the catalog, runs Git's SSH transport, and reaches Forgejo
+through MAIN VPS. Both hops enforce host key verification and disable automatic
+trust updates.
+
 ```text
 Runs\sync-backup.cmd -Root "<DATA>" -WhatIf -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -NoPause
+Runs\sync-backup.cmd -Root "<DATA>" -RequireHybridKex -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -Only "Audion Portal,Forgejo Mirror" -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -Snapshot "<archive.tar.gz>" -NoPause
 ```
+
+`-RequireHybridKex` restricts every hop to hybrid key exchange. The operation
+stops if any participant cannot negotiate it. Regular mode follows the
+configured compatibility policy.
 
 DRY RUN reads the SSH catalog without writing DATA or downloading the archive.
 -Only restricts installation, not input completeness checks. -Snapshot reuses an

@@ -1,5 +1,5 @@
 @echo off
-rem Snapshot of the private Build-stack archives into r2:audion-backup/Projects.
+rem Snapshot of the private Build-stack archives into R2 BACKUP/Projects.
 rem
 rem The archive root is where _archives_private_full and _archives_private_git
 rem live - the folder the orchestrator builds into.

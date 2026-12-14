@@ -42,36 +42,36 @@ Write-Host '===== КЛЮЧИ SSHD ====='
 
 Invoke-Expression (Get-FunctionText -Path (Join-Path $AppRoot 'Tunnel\RemoteDesktop\Setup-SshServer.ps1') -Name 'Merge-AccessKeys')
 
-$base   = [pscustomobject]@{ Name = 'audion-base_ed25519';   Line = 'ssh-ed25519 BASEBODY audion-base' }
-$carbon = [pscustomobject]@{ Name = 'audion-carbon';         Line = 'ssh-ed25519 CARBONBODY audion-carbon' }
-$twin   = [pscustomobject]@{ Name = 'audion-carbon_ed25519'; Line = 'ssh-ed25519 CARBONBODY audion-carbon' }
-$work   = [pscustomobject]@{ Name = 'audion-work';           Line = 'ssh-ed25519 NEWWORKBODY audion-work' }
+$base   = [pscustomobject]@{ Name = 'sample-base_ed25519';   Line = 'ssh-ed25519 BASEBODY sample-base' }
+$carbon = [pscustomobject]@{ Name = 'sample-carbon';         Line = 'ssh-ed25519 CARBONBODY sample-carbon' }
+$twin   = [pscustomobject]@{ Name = 'sample-carbon_ed25519'; Line = 'ssh-ed25519 CARBONBODY sample-carbon' }
+$work   = [pscustomobject]@{ Name = 'sample-work';           Line = 'ssh-ed25519 NEWWORKBODY sample-work' }
 
 # Файл, который отстал: прежний ключ WORK, нет BASE, есть половина соседа,
 # принесённая SSH-COPY-ID, пустая строка и заметка.
 $file = @(
-    'ssh-ed25519 CARBONBODY audion-carbon',
-    'ssh-ed25519 OLDWORKBODY audion-work',
-    'ssh-ed25519 HOMEBODY audion-home',
+    'ssh-ed25519 CARBONBODY sample-carbon',
+    'ssh-ed25519 OLDWORKBODY sample-work',
+    'ssh-ed25519 HOMEBODY sample-home',
     '',
     '# заметка'
 )
 
 $merge = Merge-AccessKeys -Existing $file -Keys @($base, $carbon, $twin, $work)
 Test-Step -Title 'строки после приведения' `
-    -Ok ((@($merge.Lines) -join '|') -eq 'ssh-ed25519 CARBONBODY audion-carbon|ssh-ed25519 HOMEBODY audion-home|# заметка|ssh-ed25519 BASEBODY audion-base|ssh-ed25519 NEWWORKBODY audion-work') `
+    -Ok ((@($merge.Lines) -join '|') -eq 'ssh-ed25519 CARBONBODY sample-carbon|ssh-ed25519 HOMEBODY sample-home|# заметка|ssh-ed25519 BASEBODY sample-base|ssh-ed25519 NEWWORKBODY sample-work') `
     -Note ('строк: {0}' -f @($merge.Lines).Count)
 Test-Step -Title 'файл нужно переписать' -Ok ([bool]$merge.Changed)
-Test-Step -Title 'прописанный ключ остаётся' -Ok ((@($merge.Kept) -join ',') -eq 'audion-carbon') -Note (@($merge.Kept) -join ', ')
-Test-Step -Title 'недостающие дописываются' -Ok ((@($merge.Added) -join ',') -eq 'audion-base,audion-work') -Note (@($merge.Added) -join ', ')
-Test-Step -Title 'прежний ключ машины из CLIENTS заменяется' -Ok ((@($merge.Removed) -join ',') -eq 'audion-work') `
+Test-Step -Title 'прописанный ключ остаётся' -Ok ((@($merge.Kept) -join ',') -eq 'sample-carbon') -Note (@($merge.Kept) -join ', ')
+Test-Step -Title 'недостающие дописываются' -Ok ((@($merge.Added) -join ',') -eq 'sample-base,sample-work') -Note (@($merge.Added) -join ', ')
+Test-Step -Title 'прежний ключ машины из CLIENTS заменяется' -Ok ((@($merge.Removed) -join ',') -eq 'sample-work') `
     -Note 'та же подпись, другое тело'
-Test-Step -Title 'ключ соседа, которого нет в CLIENTS, остаётся' -Ok ((@($merge.Foreign) -join ',') -eq 'audion-home') `
+Test-Step -Title 'ключ соседа, которого нет в CLIENTS, остаётся' -Ok ((@($merge.Foreign) -join ',') -eq 'sample-home') `
     -Note 'CLIENTS у каждой машины свой'
 Test-Step -Title 'один публичный ключ под двумя именами - одна строка' `
     -Ok (@($merge.Lines | Where-Object { $_ -like '*CARBONBODY*' }).Count -eq 1)
 
-$same = Merge-AccessKeys -Existing @('ssh-ed25519 BASEBODY audion-base', '') -Keys @($base)
+$same = Merge-AccessKeys -Existing @('ssh-ed25519 BASEBODY sample-base', '') -Keys @($base)
 Test-Step -Title 'совпадает с CLIENTS - файл не трогается' `
     -Ok (-not $same.Changed -and @($same.Added).Count -eq 0 -and @($same.Removed).Count -eq 0)
 
@@ -80,7 +80,7 @@ Test-Step -Title 'пустой CLIENTS файл не трогает' `
     -Ok (-not $empty.Changed -and @($empty.Removed).Count -eq 0) `
     -Note 'иначе вход по ключам пропал бы весь'
 
-$twice = Merge-AccessKeys -Existing @('ssh-ed25519 BASEBODY audion-base', 'ssh-ed25519 BASEBODY audion-base') -Keys @($base)
+$twice = Merge-AccessKeys -Existing @('ssh-ed25519 BASEBODY sample-base', 'ssh-ed25519 BASEBODY sample-base') -Keys @($base)
 Test-Step -Title 'повтор ключа в файле схлопывается' `
     -Ok ($twice.Changed -and @($twice.Lines).Count -eq 1)
 

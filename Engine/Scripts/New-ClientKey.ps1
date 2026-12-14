@@ -24,7 +24,7 @@
     Where the profile keeps its keys. ~\.ssh by default; a test names a throwaway folder.
 
 .EXAMPLE
-    .\New-ClientKey.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Name audion-carbon
+    .\New-ClientKey.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Name sample-carbon
 #>
 [CmdletBinding()]
 param(
@@ -32,7 +32,8 @@ param(
     [switch]$Describe,
     [string]$Fix = '',
     [string]$Name = '',
-    [string]$SshDir = ''
+    [string]$SshDir = '',
+    [ValidateSet('ed25519','ecdsa-p384','mldsa44-ed25519')][string]$Type = 'ed25519'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +42,7 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $AppRoot 'Engine\BackupEngine.psm1') -Force -DisableNameChecking
 # The module keeps what it dot-sources to itself: the same files are read here for this script.
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
-. (Join-Path $AppRoot 'Engine\KeyPair.ps1')
+. (Join-Path $AppRoot 'Engine\SshKeyStorage.ps1')
 
 if ($Fix) {
     $fixed = ConvertTo-AbkClientName -Name $Fix
@@ -65,64 +66,55 @@ if (-not (Test-AbkClientName -Name $Name)) {
     exit 1
 }
 if (-not (Test-Path -LiteralPath $data -PathType Container)) { Write-Host ('[keys] no data folder: {0}' -f $data); exit 1 }
-New-Item -ItemType Directory -Path $store -Force | Out-Null
-
 if (-not $SshDir) { $SshDir = Join-Path $HOME '.ssh' }
-# The name of the file is the name of the machine itself.
-$key = Join-Path $SshDir ('{0}_ed25519' -f $Name)
-
-if (Test-Path -LiteralPath $key) {
-    Write-Host ('already there: {0}' -f $key)
-} else {
+$names = @($Name, ($Name + '_ed25519'))
+$keys = @($names | ForEach-Object { Join-Path $SshDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+if ($keys.Count -gt 1) { throw ('Ambiguous private key for CLIENTS name: ' + $Name) }
+$key = if ($keys.Count) { $keys[0] } else { Join-Path $SshDir $Name }
+$kit = Join-Path $data 'Tunnel\Export\SSH'
+if (-not $keys.Count) {
+    foreach ($candidate in $names) {
+        if ((Test-Path -LiteralPath (Join-Path $store $candidate)) -or (Test-Path -LiteralPath (Join-Path $store ($candidate + '.pub'))) -or
+            (Test-Path -LiteralPath (Join-Path $kit $candidate)) -or (Test-Path -LiteralPath (Join-Path $kit ($candidate + '.pub')))) {
+            throw 'This CLIENTS identity already exists in DATA. Run IMPORT KEYS before generating a replacement.'
+        }
+    }
     New-Item -ItemType Directory -Path $SshDir -Force | Out-Null
-    $was = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try { $made = New-AbkKeyPair -Path $key -Comment $Name } finally { $ErrorActionPreference = $was }
-    if (-not (Test-Path -LiteralPath $key)) {
-        foreach ($line in @($made.Said)) { Write-Host ([string]$line) }
-        Write-Host '[keys] the pair was not made'
-        exit 1
-    }
+    $made = New-AbkKeyPair -Path $key -Comment $Name -Type $Type -DataRoot $data
+    if (-not $made.Ok) { throw ($made.Said -join ' ') }
     Write-Host ('made: {0}' -f $key)
-}
+} else { Write-Host ('already there: {0}' -f $key) }
 
-function Set-PrivateHalf([string]$From, [string]$To) {
-    <#
-        The private half laid into the data folder: read-only for its one reader, so a copy over
-        it is refused. The same half already there is left as it is - a second press of the
-        button said "access denied" about a key that lay in its place. Another key under the
-        same name is never overwritten: it may be the only copy of a machine that still works.
-    #>
-    if (Test-Path -LiteralPath $To) {
-        if ((Get-FileHash -LiteralPath $From).Hash -eq (Get-FileHash -LiteralPath $To).Hash) { return }
-        throw ('another key is already kept under this name: {0}' -f $To)
+$tools = Resolve-AbkOpenSsh -DataRoot $data -Require ssh-keygen
+$nameOnDisk = [IO.Path]::GetFileName($key)
+$public = $key + '.pub'
+if (-not (Test-Path -LiteralPath $public -PathType Leaf) -and $nameOnDisk -ne $Name) {
+    $legacy = Join-Path $SshDir ($Name + '.pub')
+    if ((Test-Path -LiteralPath $legacy -PathType Leaf) -and (Find-AbkPrivateHalf (Get-Item -LiteralPath $legacy)) -eq $key) {
+        $public = $legacy
     }
-    Copy-Item -LiteralPath $From -Destination $To
-    # The private half stays private here too: inheritance off, one reader.
-    & icacls $To /inheritance:r /grant:r ('{0}:(R)' -f $env:USERNAME) *>$null
-    # The key is in its place either way; that it is left open is said, not swallowed.
-    if ($LASTEXITCODE -ne 0) { Write-Host ('[keys] icacls failed to close the private key (code {0}): {1}' -f $LASTEXITCODE, $To) }
 }
-
-# Into CLIENTS - both halves. The public one, to have what to hand out; the private one, so
-# that after a reinstall of the system the machine comes back to work by a file, not by a trip.
-try {
-    # The private half first: when another key is kept under this name, its public half must not be replaced either.
-    Set-PrivateHalf -From $key -To (Join-Path $store ($Name + '_ed25519'))
-    Copy-Item -LiteralPath ($key + '.pub') -Destination (Join-Path $store ($Name + '.pub')) -Force
-    Write-Host ('into CLIENTS: {0}.pub and the private key' -f $Name)
-} catch {
-    Write-Host ('[keys] did not get into CLIENTS: {0}' -f $_.Exception.Message)
+$pub = Read-AbkPublicKey -Path $public
+if (-not $pub) { throw 'The profile is missing the matching public key or its format is unsupported' }
+if ($PSBoundParameters.ContainsKey('Type') -and $pub.Type -cne (Get-AbkClientKeyFormat $Type).Public) {
+    throw 'The existing key has a different type. Choose a separate CLIENTS name for a new key.'
 }
-
-# Both halves - into Export Keys, at once: this machine once had its key in a single copy for half a year.
-try {
-    $kit = Join-Path $data 'Tunnel\Export\SSH'
-    New-Item -ItemType Directory -Path $kit -Force | Out-Null
-    Set-PrivateHalf -From $key -To (Join-Path $kit ('{0}_ed25519' -f $Name))
-    Copy-Item -LiteralPath ($key + '.pub') -Destination (Join-Path $kit ('{0}_ed25519.pub' -f $Name)) -Force
-    Write-Host ('into Export Keys: {0}_ed25519 (it outlives a reinstall of the system)' -f $Name)
-} catch {
-    Write-Host ('[keys] did not get into Export Keys: {0}' -f $_.Exception.Message)
+foreach ($folder in $store,$kit) {
+    $target = Join-Path $folder $nameOnDisk
+    $publicName = if ($folder -eq $store -and $nameOnDisk -ne $Name) { $Name + '.pub' } else { $nameOnDisk + '.pub' }
+    $toPublic = Join-Path $folder $publicName
+    if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $key).Hash) {
+        throw ('Another private key is already kept under the name ' + $nameOnDisk)
+    }
+    if ((Test-Path -LiteralPath $toPublic) -and $pub.Body -cne (Read-AbkPublicKey $toPublic).Body) {
+        throw ('Another public key is already kept under the name ' + $publicName)
+    }
+}
+foreach ($folder in $store,$kit) {
+    $target = Join-Path $folder $nameOnDisk
+    $publicName = if ($folder -eq $store -and $nameOnDisk -ne $Name) { $Name + '.pub' } else { $nameOnDisk + '.pub' }
+    $parameters = @{ Private=$key; Public=$public; ToPrivate=$target; ToPublic=(Join-Path $folder $publicName); Keygen=$tools.Keygen }
+    $status = Copy-AbkVerifiedKeyPair @parameters
+    Write-Host ('{0}: {1}' -f $status, $target)
 }
 exit 0

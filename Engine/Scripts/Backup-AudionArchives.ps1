@@ -5,7 +5,7 @@
 .DESCRIPTION
     Private projects never go to the shelf or to GitHub: the publisher refuses
     a `_archives_private_*` folder on purpose. They still need to survive a dead
-    disk, and this is where they go - `audion-backup/Projects/<date>`, the same
+    disk, and this is where they go - `<backup bucket>/Projects/<date>`, the same
     layout the earlier hand-made snapshots used.
 
     One snapshot is kept when it covers every old project and archive kind.
@@ -24,8 +24,11 @@
 .PARAMETER ArchiveRoot
     The release root holding `_archives_private_full` and `_archives_private_git`.
 
+.PARAMETER Root
+    The machine DATA folder holding the transport configuration and credentials.
+
 .PARAMETER Remote
-    Bucket path without the date. Defaults to `r2:audion-backup/Projects`.
+    Bucket path without the date. Defaults to Projects in the backup bucket of DATA.
 
 .PARAMETER Keep
     How many dated snapshots to leave, newest first. One by default - the
@@ -39,11 +42,12 @@
 param(
     [Parameter(Mandatory)][string]$ArchiveRoot,
     [string[]]$ProjectName = @(),
-    [string]$Remote = 'r2:audion-backup/Projects',
+    [string]$Remote = '',
     [ValidateRange(1, 2147483647)][int]$Keep = 1,
     [switch]$Status,
     [switch]$Publish,
-    [switch]$NoPause
+    [switch]$NoPause,
+    [string]$Root = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,18 +58,37 @@ Import-Module (Join-Path $AppRoot 'Engine\BackupRclone.psm1') -Force -DisableNam
 
 if (-not $Status -and -not $Publish) { $Status = $true }
 
-$root = [System.IO.Path]::GetFullPath($ArchiveRoot).TrimEnd('\', '/')
-if (-not (Test-Path -LiteralPath $root -PathType Container)) {
-    Write-Host ('[ERROR] Archive root not found: {0}' -f $root) -ForegroundColor Red
+if (!$Remote) {
+    . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
+    $Root = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
+    $aliases = Join-Path $Root 'config\agent.json'
+    $bucket = if (Test-Path -LiteralPath $aliases -PathType Leaf) {
+        ([IO.File]::ReadAllText($aliases) | ConvertFrom-Json).aliases.backup
+    }
+    if (!$bucket) {
+        $plan = Join-Path $Root 'config\mirror.json'
+        if (Test-Path -LiteralPath $plan -PathType Leaf) {
+            $bucket = ([IO.File]::ReadAllText($plan) | ConvertFrom-Json).bucket
+        }
+    }
+    if ($bucket -isnot [string] -or $bucket -cnotmatch '\Ar2:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z') {
+        throw 'Missing backup bucket in DATA/config/agent.json or mirror.json'
+    }
+    $Remote = $bucket + '/Projects'
+}
+
+$archivePath = [System.IO.Path]::GetFullPath($ArchiveRoot).TrimEnd('\', '/')
+if (-not (Test-Path -LiteralPath $archivePath -PathType Container)) {
+    Write-Host ('[ERROR] Archive root not found: {0}' -f $archivePath) -ForegroundColor Red
     exit 2
 }
 
 $folders = @('_archives_private_full', '_archives_private_git') |
-    ForEach-Object { Join-Path $root $_ } |
+    ForEach-Object { Join-Path $archivePath $_ } |
     Where-Object { Test-Path -LiteralPath $_ -PathType Container }
 
 if (-not $folders.Count) {
-    Write-Host ('[ERROR] No private archive folders under {0}' -f $root) -ForegroundColor Red
+    Write-Host ('[ERROR] No private archive folders under {0}' -f $archivePath) -ForegroundColor Red
     exit 2
 }
 
@@ -75,7 +98,7 @@ if (-not $rclone) {
     exit 3
 }
 
-$configArgs = Get-AbkRcloneArgs -AppRoot $AppRoot -EnsureDirectories
+$configArgs = Get-AbkRcloneArgs -AppRoot $AppRoot -DataRoot $Root -EnsureDirectories
 # The token is scoped to objects, so rclone must not probe the bucket itself.
 $safety = @('--s3-no-check-bucket')
 $day = (Get-Date).ToString('yyyy-MM-dd')
@@ -84,7 +107,7 @@ $target = ('{0}/{1}' -f $Remote.TrimEnd('/'), $day)
 function Invoke-Rclone {
     param([Parameter(Mandatory)][string[]]$Arguments, [switch]$Quiet)
     $command = @($rclone) + $configArgs + $Arguments + $safety
-    return Invoke-AbkRcloneCommand -AppRoot $AppRoot -Command $command -PassThru:$Quiet
+    return Invoke-AbkRcloneCommand -AppRoot $AppRoot -DataRoot $Root -Command $command -PassThru:$Quiet
 }
 
 # ------------------------------------------------------------------ the plan
@@ -162,7 +185,7 @@ function Get-ArchiveBlockers {
 Write-Host '======================================================================'
 Write-Host 'AUDION SYNC TOOLS - PRIVATE BACKUP'
 Write-Host '======================================================================'
-Write-Host ('Archive root : {0}' -f $root)
+Write-Host ('Archive root : {0}' -f $archivePath)
 Write-Host ('Bucket path  : {0}' -f $target)
 Write-Host ('Files        : {0} ({1:N1} MB)' -f $local.Count, ($bytes / 1MB))
 Write-Host ('Keep         : {0} snapshot(s)' -f $Keep)

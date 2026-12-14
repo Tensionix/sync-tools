@@ -143,7 +143,7 @@ public static class SearchRun
             info.ArgumentList.Add($"{(long)Math.Ceiling((now - since).TotalSeconds)}s");
         }
         info.ArgumentList.Add(target);
-        foreach (var (name, value) in Rclone.Env()) info.Environment[name] = value;
+        Rclone.SetEnvironment(info, Rclone.Env());
 
         Process process;
         try { process = Process.Start(info) ?? throw new InvalidOperationException("no process"); }

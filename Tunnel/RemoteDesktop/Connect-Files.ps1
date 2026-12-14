@@ -74,6 +74,9 @@ $TunnelRoot = Split-Path $Here -Parent
 # ключей — нет. Путь считается от корня инструментов, буква диска не зашита.
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\DataRoot.ps1')
 $DataRoot = Get-AbkDataRootPath -AppRoot (Split-Path -Parent $TunnelRoot) -Root $Root
+. (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\OpenSshTools.ps1')
+$selectedSsh = Resolve-AbkOpenSsh -DataRoot $DataRoot -Require ssh-keygen
+$ssh = $selectedSsh.Ssh
 # SECOND VPS: адрес, ключ и учётная запись из targets.json.
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\Targets.ps1')
 $SecondVps  = Get-AbkSecondVps -AppRoot (Split-Path -Parent $TunnelRoot) -DataRoot $DataRoot
@@ -83,12 +86,10 @@ $SecondKey  = Join-Path $DataRoot ('Tunnel\SSH\servers\' + $SecondVps.Key)
 # Ключ этой машины: открытая половина лежит в складе clients, закрытая - в
 # профиле. Общий ключ старой схемы больше не годится - он отозван, и попытка
 # войти им кончается «Permission denied (publickey)».
-$MachineKey = ''
-foreach ($half in @(Get-ChildItem -LiteralPath (Join-Path $DataRoot 'Tunnel\SSH\clients') `
-        -Filter '*.pub' -ErrorAction SilentlyContinue | Sort-Object Name)) {
-    $candidate = Join-Path $HOME ('.ssh\{0}_ed25519' -f ($half.BaseName -replace '_ed25519$', ''))
-    if (Test-Path -LiteralPath $candidate) { $MachineKey = $candidate; break }
-}
+Import-Module (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\BackupEngine.psm1') -DisableNameChecking
+$profileKeys = Join-Path $HOME '.ssh'
+$localKey = Get-AbkMachineKey -Store (Join-Path $DataRoot 'Tunnel\SSH\clients') -SshDir $profileKeys -DataRoot $DataRoot
+$MachineKey = if ($localKey) { Join-Path $profileKeys $localKey } else { '' }
 $Targets     = Join-Path $DataRoot 'Tunnel\RemoteDesktop\config\targets.json'
 $KnownHosts  = Join-Path $DataRoot 'config\rclone\known_hosts'
 
@@ -126,7 +127,7 @@ function Get-AbkHostKeyArg {
         $tmp = Join-Path $env:TEMP ('audion-kh-' + [guid]::NewGuid().ToString('N') + '.tmp')
         try {
             [System.IO.File]::WriteAllText($tmp, $pair[1] + "`n")
-            $said = & ssh-keygen -lf $tmp 2>$null
+            $said = & $selectedSsh.Keygen -lf $tmp 2>$null
             foreach ($row in @($said)) {
                 $f = ([string]$row) -split '\s+'
                 if ($f.Count -ge 2 -and $f[1] -like 'SHA256:*') {
@@ -234,7 +235,7 @@ if ($direct) {
         Write-Line "пробую маршрут $leg ..."
         $argString = @(
             '-o','BatchMode=yes',
-            '-o','StrictHostKeyChecking=accept-new',
+            '-o','StrictHostKeyChecking=yes',
             '-o',("UserKnownHostsFile=" + $SshThrowaway),
             '-o','ExitOnForwardFailure=yes',
             '-o','ConnectTimeout=10',
@@ -265,9 +266,9 @@ if (-not $direct -and -not $forward) {
     if (-not (Test-Path $SecondKey)) { throw "Нет ключа SECOND VPS: $SecondKey" }
 
     $sshCommon = @('-i', $SecondKey, '-p', [string]$SecondVps.Port, '-o','BatchMode=yes',
-                   '-o','StrictHostKeyChecking=accept-new',
+                   '-o','StrictHostKeyChecking=yes',
                    '-o',("UserKnownHostsFile=" + $SshThrowaway))
-    $probe = & ssh @sshCommon $SshTarget "timeout 6 bash -c 'echo > /dev/tcp/$($t.host)/$sshPort' 2>/dev/null && echo open || echo shut" 2>$null
+    $probe = & $ssh @sshCommon $SshTarget "timeout 6 bash -c 'echo > /dev/tcp/$($t.host)/$sshPort' 2>/dev/null && echo open || echo shut" 2>$null
     $probe = ($probe | Out-String).Trim()
 
     if ($probe -ne 'open') {
@@ -306,7 +307,7 @@ if (-not $direct -and -not $forward) {
     $argString = @(
         '-i', ('"{0}"' -f $SecondKey), '-p', [string]$SecondVps.Port,
         '-o','BatchMode=yes',
-        '-o','StrictHostKeyChecking=accept-new',
+        '-o','StrictHostKeyChecking=yes',
         '-o',("UserKnownHostsFile=" + $SshThrowaway),
         '-o','ExitOnForwardFailure=yes',
         '-N','-L',$fwd,$SshTarget
@@ -360,7 +361,8 @@ try {
         # файл означает «верю первому, кто ответил», и это ровно та же дыра,
         # что была у WinSCP. Со списком незнакомый узел получит отказ.
         $khArg = $(if (Test-Path -LiteralPath $KnownHosts) { $KnownHosts } else { $SshThrowaway })
-        & sftp @keyArgs -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$khArg" `
+        if (-not $selectedSsh.Sftp) { throw 'The selected OpenSSH installation is missing its companion sftp.exe' }
+        & $selectedSsh.Sftp @keyArgs -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$khArg" `
             -P $sshHostPort "${user}@${sshHost}"
         # Порт может отвечать, а передача файлов не работать: у роутера, скажем,
         # 22 держит SSH-консоль, а подсистема файлов включается отдельно.

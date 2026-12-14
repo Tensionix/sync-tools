@@ -82,6 +82,23 @@ try {
     try { $null = Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory (Join-Path $lab 'untouched') } catch { $refused = $true }
     Assert ($refused -and -not (Test-Path -LiteralPath (Join-Path $lab 'untouched'))) 'damaged archive is rejected before target writes'
     Copy-Item -LiteralPath ($private + '.pub') -Destination (Join-Path $archive 'ssh_host_ed25519_key.pub') -Force
+    $livePrivate = Join-Path $after 'ssh_host_ed25519_key'
+    $livePublic = $livePrivate + '.pub'
+    Copy-Item -LiteralPath $private -Destination $livePrivate -Force
+    [IO.File]::AppendAllText($livePublic, '# fixture comment')
+    $oldPublicHash = (Get-FileHash -LiteralPath $livePublic).Hash
+    $mirror = Join-Path $lab 'mirror backup'
+    & {
+        function Assert-AbkSshdAcceptsIdentity { throw 'synthetic sshd refusal' }
+        $refused = $false
+        try { $null = Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after -Replace -Backup $mirror } catch { $refused = $_.Exception.Message -eq 'synthetic sshd refusal' }
+        Assert ($refused -and (Get-FileHash -LiteralPath $livePublic).Hash -eq $oldPublicHash -and
+            -not (Test-Path -LiteralPath $mirror)) 'sshd refusal leaves live files and backup path untouched'
+    }
+    Assert ((Restore-AbkSshHostIdentity -DataRoot $data -SshDirectory $after -Replace -Backup $mirror) -eq 'replaced') 'explicit MIRROR can recover a conflict'
+    $previous = Join-Path $mirror 'ProgramData-ssh\ssh_host_ed25519_key'
+    Assert ((Get-FileHash -LiteralPath $previous).Hash -eq $hash -and (Get-FileHash -LiteralPath ($previous + '.pub')).Hash -eq $oldPublicHash -and
+        (Get-FileHash -LiteralPath $livePublic).Hash -eq (Get-FileHash -LiteralPath ($private + '.pub')).Hash) 'MIRROR backs up both previous halves even when only one differs'
     $bad = Join-Path $lab 'bad pair'; [void][IO.Directory]::CreateDirectory($bad)
     Copy-Item -LiteralPath $private -Destination $bad
     Put (Join-Path $bad 'ssh_host_ed25519_key.pub') 'ssh-ed25519 INVALID fixture'
@@ -132,7 +149,7 @@ try {
     $cleanData = Join-Path $lab 'clean machine DATA'
     $cleanWindows = Join-Path $lab 'clean Windows\ssh'
     [void][IO.Directory]::CreateDirectory((Join-Path $app 'Engine\Scripts'))
-    foreach ($name in @('DataRoot','Targets','Secrets','SshProfile','SshHostIdentity','BeaconLifecycle')) {
+    foreach ($name in @('DataRoot','Targets','Secrets','SshProfile','SshHostIdentity','BeaconLifecycle','SshDiagnostics','SshKeyStorage','KeyPair','OpenSshTools')) {
         Copy-Item -LiteralPath (Join-Path $AppRoot ('Engine\' + $name + '.ps1')) -Destination (Join-Path $app ('Engine\' + $name + '.ps1'))
     }
     Copy-Item -LiteralPath (Join-Path $AppRoot 'Engine\Scripts\Restore-Machine.ps1') -Destination (Join-Path $app 'Engine\Scripts\Restore-Machine.ps1')
@@ -158,7 +175,8 @@ try {
 param([string]$Root,[switch]$NoPause)
 $ErrorActionPreference='Stop'
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'Engine\SshHostIdentity.ps1')
-function Protect-AbkHostIdentityFile { param($Path,[switch]$Archive,[switch]$Directory) }
+$protect = ${function:Protect-AbkHostIdentityFile}
+function Protect-AbkHostIdentityFile { param($Path,[switch]$Archive,[switch]$Directory) & $protect -Path $Path -Archive -Directory:$Directory }
 $destination = '__DESTINATION__'
 $null = Restore-AbkSshHostIdentity -DataRoot $Root -SshDirectory $destination
 if (-not (Test-Path -LiteralPath (Join-Path $destination 'ssh_host_ed25519_key'))) { throw 'Host identity missing BEFORE service start' }
@@ -196,7 +214,7 @@ function Invoke-AbkHostScanBatch {
     $results=@{}
     foreach($request in $Requests) {
         if ($request.Key -eq 'fixture') {
-            $config=$request.Arguments[1]
+            $config=Join-Path $request.WorkingDirectory $request.Arguments[1]
             $text=[IO.File]::ReadAllText($config)
             if ($text -notmatch 'StrictHostKeyChecking yes' -or $text -notmatch 'UpdateHostKeys no' -or $text -notmatch 'BatchMode yes') { throw 'Unsafe restore probe' }
             $results[$request.Key]='AUDION_RESTORE_OK'

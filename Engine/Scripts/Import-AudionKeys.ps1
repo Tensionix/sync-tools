@@ -90,7 +90,7 @@ $RcloneTarget = Join-Path $Root 'config\rclone'
 
 # Ключ SECOND VPS у каждого зовётся по-своему: имя берётся из targets.json.
 . (Join-Path $AppRoot 'Engine\Targets.ps1')
-. (Join-Path $AppRoot 'Engine\Secrets.ps1')
+. (Join-Path $AppRoot 'Engine\SshKeyStorage.ps1')
 . (Join-Path $AppRoot 'Engine\SshProfile.ps1')
 $SecondVps = Get-AbkSecondVps -AppRoot $AppRoot -DataRoot $Root
 
@@ -118,8 +118,7 @@ function Copy-Secret {
     param(
         [string]$From,
         [string]$To,
-        [string]$Title,
-        [switch]$Protect
+        [string]$Title
     )
 
     if (-not (Test-Path -LiteralPath $From)) {
@@ -139,7 +138,6 @@ function Copy-Secret {
         }
     }
     if ($exists -and (-not $Force -or $same)) {
-        if ($Protect -and -not $Check) { Protect-KeyFile -Path $To }
         Write-Note "already in place: $Title"
         $script:Kept++
         return
@@ -157,7 +155,6 @@ function Copy-Secret {
     }
 
     Copy-Item -LiteralPath $From -Destination $To -Force
-    if ($Protect) { Protect-KeyFile -Path $To }
     Write-Note "placed: $Title" 'Green'
     $script:Placed++
 }
@@ -172,12 +169,7 @@ function Test-HasKeys {
 
 function Get-ImportPrivatePath {
     param([System.IO.FileInfo]$PublicFile)
-    $path = Join-Path $PublicFile.DirectoryName $PublicFile.BaseName
-    if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
-    # CLIENTS also stores <name>.pub beside <name>_ed25519.
-    $path = Join-Path $PublicFile.DirectoryName ($PublicFile.BaseName + '_ed25519')
-    if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
-    return ''
+    Find-AbkPrivateHalf -PublicFile $PublicFile
 }
 
 function Get-ImportPublicKeys {
@@ -266,45 +258,36 @@ if (-not (Test-Path -LiteralPath $KeySource)) {
         Write-Note 'not a single key pair in the source' 'Yellow'
     }
 
+    $verified = @()
+    $tools = if (-not $Check -and $pubs.Count) { Resolve-AbkOpenSsh -DataRoot $Root -Require ssh-keygen }
     foreach ($pub in $pubs) {
-        $private = Get-ImportPrivatePath -PublicFile $pub
-        if (-not $private) {
-            Write-Note "public key only: $($pub.Name)" 'Yellow'
-            continue
-        }
-
-        $privateName = Split-Path -Leaf $private
         try {
-            Copy-Secret -From $private -To (Join-Path $SshDir $privateName) -Title $privateName -Protect
-            # A failed private-key copy must not replace its public half.
-            Copy-Secret -From $pub.FullName -To (Join-Path $SshDir ($privateName + '.pub')) -Title $pub.Name
+            $private = Get-ImportPrivatePath -PublicFile $pub
+            if (-not $private) {
+                Write-Note "public key only: $($pub.Name)" 'Yellow'
+                continue
+            }
+            $privateName = Split-Path -Leaf $private
+            $destination = Join-Path $SshDir $privateName
+            $arguments = @{ Private=$private; Public=$pub.FullName; ToPrivate=$destination; ToPublic=($destination + '.pub'); Keygen=$tools.Keygen }
+            $status = Copy-AbkVerifiedKeyPair @arguments -Check:$Check -Force:$Force
+            if ($status -eq 'kept') { $Kept += 2 } elseif ($status -eq 'placed') { $Placed += 2 }
+            Write-Note ("{0}: {1}" -f $status, $privateName)
+            $verified += $private
         } catch {
             $Failed++
-            Write-Note ("failed: {0}: {1}" -f $privateName, $_.Exception.Message) 'Red'
+            Write-Note ("failed: {0}: {1}" -f $pub.Name, $_.Exception.Message) 'Red'
         }
     }
 
-    # Права выставляются и самим ключам в источнике. Профилем дело не
-    # ограничивается: install-tunnel-client.cmd прописывает в маршруты путь в
-    # склад, и на свежей машине эти файлы наследуют права папки — ssh откажется
-    # их читать, а ssh-keygen откажется их менять.
+    # Routes can still point into DATA. Repair source ACLs for completed pairs only.
     if (-not $Check) {
-        $loose = @()
-        foreach ($pub in $pubs) {
-            $private = Get-ImportPrivatePath -PublicFile $pub
-            if (-not $private) { continue }
-
-            try {
-                Protect-KeyFile -Path $private
-                $loose += $pub.BaseName
-            } catch {
+        foreach ($private in ($verified | Select-Object -Unique)) {
+            try { Protect-KeyFile -Path $private }
+            catch {
                 $Failed++
-                Write-Note ("failed source ACL: {0}: {1}" -f $pub.BaseName, $_.Exception.Message) 'Red'
+                Write-Note ('failed source ACL: ' + $_.Exception.Message) 'Red'
             }
-        }
-
-        if ($loose.Count) {
-            Write-Note "private key rights checked in the source: $($loose.Count) key(s)" 'Green'
         }
     }
 }
@@ -396,19 +379,28 @@ try {
 
 Write-Step 'The Forgejo key - in the mirror repositories'
 
-$forgejoKey = Join-Path $SshDir 'forgejo_vps_audion_ed25519'
-if (-not (Test-Path -LiteralPath $forgejoKey)) {
-    $forgejoKey = Join-Path $KeySource 'forgejo_vps_audion_ed25519'
+$mirrorPlan = Join-Path $Root 'config\mirror.json'
+$forgejoKey = ''
+if (Test-Path -LiteralPath $mirrorPlan -PathType Leaf) {
+    try {
+        $relative = (Get-Content -LiteralPath $mirrorPlan -Raw -Encoding UTF8 | ConvertFrom-Json).forgejo.identity
+        if ($relative -and -not [IO.Path]::IsPathRooted($relative)) {
+            $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\','/') + '\'
+            $resolved = [IO.Path]::GetFullPath((Join-Path $prefix $relative))
+            if ($resolved.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $forgejoKey = $resolved }
+        }
+    } catch { Write-Note 'Forgejo identity in the SYNC ALL plan could not be read' 'Yellow' }
+} else {
+    # Compatibility for a mirror created before DATA/config/mirror.json.
+    $forgejoKey = Join-Path $SshDir 'forgejo_vps_audion_ed25519'
+    if (-not (Test-Path -LiteralPath $forgejoKey -PathType Leaf)) {
+        $forgejoKey = Join-Path $KeySource 'forgejo_vps_audion_ed25519'
+    }
 }
 
-if (-not (Test-Path -LiteralPath $forgejoKey)) {
-    Write-Note 'no Forgejo key in the profile and none in the source' 'Yellow'
+if (-not $forgejoKey -or -not (Test-Path -LiteralPath $forgejoKey -PathType Leaf)) {
+    Write-Note 'no Forgejo key for repairing legacy mirror checkouts' 'Yellow'
 } else {
-    # git понимает и прямую косую, и обратную, но в своём конфиге держит
-    # прямую: обратная там экранируется и путь читается неверно.
-    $keyForGit = $forgejoKey -replace '\\', '/'
-    $wanted = "ssh -i `"$keyForGit`" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -J audion-vps"
-
     $repos = @(Get-ChildItem -LiteralPath $Root -Directory |
         Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName '.git\config') })
 
@@ -417,17 +409,22 @@ if (-not (Test-Path -LiteralPath $forgejoKey)) {
     }
 
     foreach ($repo in $repos) {
-        $current = (& git -C $repo.FullName config --get core.sshCommand 2>$null)
-        if (-not $current) { continue }
+        $git = (Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        if (-not $git) { throw 'Git is required to inspect legacy mirror checkouts' }
+        $current = (Invoke-AbkOpenSshLocal -File $git -Arguments @('-C',$repo.FullName,'config','--get','core.sshCommand')).Out.Trim()
+        # SYNC ALL owns its current checkouts and their ProxyCommand. Repair only
+        # a checkout with the jump used by the legacy commands generated here.
+        if ($current -notmatch '\s-J\s+audion-vps(?:\s|$)|ProxyCommand=.*"\[%h\]:%p" "audion-vps"') { continue }
 
         # Верным считается любой путь, по которому ключ действительно лежит:
         # на обжитой машине он может указывать в склад, и переписывать рабочую
         # строку на профильную незачем. Чинится только то, что не открывается.
         $written = ''
-        $match = [regex]::Match($current, '-i\s+"([^"]+)"')
-        if ($match.Success) { $written = $match.Groups[1].Value }
+        $match = [regex]::Match($current, '(?:-i\s+"([^"]+)"|''-i''\s+''([^'']+)'')')
+        if ($match.Success) { $written = $match.Groups[1].Value + $match.Groups[2].Value }
 
-        if ($written -and (Test-Path -LiteralPath $written)) {
+        if (-not $written) { continue }
+        if (Test-Path -LiteralPath $written -PathType Leaf) {
             Write-Note "path is correct: $($repo.Name)"
             $Kept++
             continue
@@ -438,9 +435,18 @@ if (-not (Test-Path -LiteralPath $forgejoKey)) {
             continue
         }
 
-        & git -C $repo.FullName config core.sshCommand $wanted
-        if ($LASTEXITCODE -ne 0) {
-            Write-Note "git failed to take the fix (code $LASTEXITCODE): $($repo.Name)" 'Red'
+        try {
+            $client = (Resolve-AbkOpenSsh -DataRoot $Root).Ssh.Replace('\','/')
+            $trust = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no')
+            $jump = @($client.Replace('%','%%')) + $trust + @('-W','[%h]:%p','audion-vps')
+            $proxy = 'ProxyCommand=' + (($jump | ForEach-Object { ConvertTo-AbkNativeArgument $_ }) -join ' ')
+            $arguments = @($client,'-i',$forgejoKey.Replace('\','/')) + $trust + @('-o','IdentitiesOnly=yes','-o',$proxy)
+            # core.sshCommand is interpreted by Git's shell, including on Windows.
+            $wanted = ($arguments | ForEach-Object { "'" + $_.Replace("'", "'\''") + "'" }) -join ' '
+            $saved = Invoke-AbkOpenSshLocal -File $git -Arguments @('-C',$repo.FullName,'config','core.sshCommand',$wanted)
+            if ($saved.Code -ne 0) { throw ('git exited with code ' + $saved.Code) }
+        } catch {
+            Write-Note "could not repair the SSH command: $($repo.Name)" 'Red'
             $Failed++
             continue
         }

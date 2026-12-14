@@ -19,10 +19,10 @@ function Put-File { param([string]$Path,[string]$Text)
     New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force | Out-Null
     [IO.File]::WriteAllText($Path,$Text,[Text.UTF8Encoding]::new($false))
 }
-. (Join-Path $AppRoot 'Engine\Secrets.ps1')
+. (Join-Path $AppRoot 'Engine\SshKeyStorage.ps1')
 . (Join-Path $AppRoot 'Engine\SshHosts.ps1')
 $import=Join-Path $AppRoot 'Engine\Scripts\Import-AudionKeys.ps1'
-foreach($name in 'Get-ImportPrivatePath','Get-ImportPublicKeys','Copy-Secret','Protect-KeyFile','Write-Note'){
+foreach($name in 'Get-ImportPrivatePath','Get-ImportPublicKeys'){
     Invoke-Expression (Function-Text $import $name)
 }
 $beacon=Join-Path $AppRoot 'Tunnel\RemoteDesktop\Setup-SshBeacon.ps1'
@@ -47,6 +47,7 @@ try {
     Put-File $selected 'selected synthetic key'
     & icacls.exe $selected /grant '*S-1-1-0:R' /Q | Out-Null
     $script:Identity=$selected
+    $ssh = 'ssh'
     function ssh { if(@($args) -notcontains '-G'){throw 'Unexpected live SSH call'}; $global:LASTEXITCODE=0; 'identityfile '+$script:Identity }
     $hash=(Get-FileHash -LiteralPath $selected).Hash
     Test-Step 'beacon repairs the identity selected by ssh config' (Repair-BeaconIdentity -Target 'second-test')
@@ -70,17 +71,19 @@ try {
     $pairs=@(Get-ImportPublicKeys -Folders @($export,$store))
     Test-Step 'partial Export is supplemented by server pair from Store' ($pairs.Count -eq 2 -and @($pairs|Where-Object BaseName -eq 'second_ed25519').Count -eq 1)
     Test-Step 'Export wins when both sources contain the same pair' (@($pairs|Where-Object DirectoryName -eq $export).Count -eq 1 -and @($pairs|Where-Object BaseName -eq 'machine').Count -eq 0)
-    $Check=$false;$Force=$false;$Placed=0;$Kept=0
     $destination=Join-Path $lab 'profile\second_ed25519'
-    Put-File $destination 'existing profile key'
+    $incoming=Join-Path $lab 'incoming key'
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
+    if (-not (New-AbkKeyPair -Path $destination -Comment retained).Ok -or
+        -not (New-AbkKeyPair -Path $incoming -Comment incoming).Ok) { throw 'Cannot prepare synthetic ACL test pairs' }
     & icacls.exe $destination /grant '*S-1-1-0:R' /Q | Out-Null
     $hash=(Get-FileHash -LiteralPath $destination).Hash
-    $Check=$true;$before=(Get-Acl -LiteralPath $destination).Sddl
-    Copy-Secret -From (Join-Path $store 'servers\second_ed25519') -To $destination -Title fixture -Protect
-    Test-Step 'IMPORT KEYS Check does not change existing ACL' ((Get-Acl -LiteralPath $destination).Sddl -eq $before)
-    $Check=$false
-    Copy-Secret -From (Join-Path $store 'servers\second_ed25519') -To $destination -Title fixture -Protect
-    Test-Step 'kept profile key has its ACL repaired without overwrite' ((Test-AbkSshPrivateKeyAcl $destination) -and (Get-FileHash -LiteralPath $destination).Hash -eq $hash)
+    $before=(Get-Acl -LiteralPath $destination).Sddl
+    $pair = @{ Private=$incoming; Public=($incoming+'.pub'); ToPrivate=$destination; ToPublic=($destination+'.pub') }
+    $state = Copy-AbkVerifiedKeyPair @pair -Check
+    Test-Step 'IMPORT KEYS Check does not change existing ACL' ($state -eq 'kept' -and (Get-Acl -LiteralPath $destination).Sddl -eq $before)
+    $state = Copy-AbkVerifiedKeyPair @pair
+    Test-Step 'kept profile key has its ACL repaired without overwrite' ($state -eq 'kept' -and (Test-AbkSshPrivateKeyAcl $destination) -and (Get-FileHash -LiteralPath $destination).Hash -eq $hash)
 
     $targets=@{second=@{host='second.example.invalid';sshHost='second-test';sshPort=2222};work=@{lan='192.0.2.9';sshPort=22}}
     $plan=@(Get-AbkHostScanPlan $targets)

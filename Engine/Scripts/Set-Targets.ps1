@@ -130,7 +130,7 @@ if ($written -or $namesWritten -or $cloudWritten) {
 if ($secondAddress -or $namesWritten) {
     $secondVps = Get-AbkSecondVps -AppRoot $AppRoot -DataRoot $data
     $described = @(Read-AbkSshConfig | Where-Object { $_.Names -contains $secondVps.SshHost })
-    if (-not (Test-AbkSshHost -Name $secondVps.SshHost)) {
+    if (-not (Test-AbkSshHost -Name $secondVps.SshHost -DataRoot $Root)) {
         Write-Host ('SECOND VPS: the name {0} is not in ~\.ssh\config yet - press INSTALL in SETUP, the tunnel client writes it from targets.json' -f $secondVps.SshHost)
     } elseif ($described.Count) {
         # A host without a Port line in ssh config means 22.

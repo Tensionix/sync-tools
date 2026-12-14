@@ -1,5 +1,6 @@
 ﻿# Shared process lifecycle for an already configured REVERSE SSH TUN.
 # This file never registers keys or changes the SSH profile.
+. (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
 function Get-AbkLocalBeaconName {
     param([string]$DataRoot)
     $name = "$env:COMPUTERNAME".ToLowerInvariant()
@@ -70,7 +71,7 @@ function Start-AbkBeaconRuntime {
     $exePath = Join-Path $env:SystemRoot ($systemDirectory + '\WindowsPowerShell\v1.0\powershell.exe')
     if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { throw ('REVERSE SSH TUN: Windows PowerShell не найден: ' + $exePath) }
     $scriptPath = Join-Path $AppRoot 'Tunnel\RemoteDesktop\Setup-SshBeacon.ps1'
-    $logs = Join-Path $AppRoot 'logs'
+    $logs = Join-Path $spec.Root 'logs'
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
     $tag = 'ssh-beacon-{0}-worker-{1}-{2}' -f $Name,(Get-Date).ToString('yyyyMMdd-HHmmss'),[guid]::NewGuid().ToString('N').Substring(0,8)
     $outLog = Join-Path $logs ($tag + '.out.log')
@@ -344,9 +345,8 @@ function Invoke-AbkBeaconSsh {
     # connection is alive. SSH remains a direct child of the contained worker.
     $process=[Diagnostics.Process]::new()
     $process.StartInfo.FileName=$File
-    $process.StartInfo.Arguments=(@($Arguments | ForEach-Object {
-        '"' + ([regex]::Replace([regex]::Replace([string]$_, '(\\*)"', '$1$1\"'), '(\\+)$', '$1$1')) + '"'
-    }) -join ' ')
+    $process.StartInfo.Arguments=($Arguments | ForEach-Object { ConvertTo-AbkNativeArgument $_ }) -join ' '
+    $process.StartInfo.EnvironmentVariables['PATH'] = (Split-Path -Parent $File) + [IO.Path]::PathSeparator + $env:PATH
     $process.StartInfo.UseShellExecute=$false
     $process.StartInfo.CreateNoWindow=$true
     $process.StartInfo.RedirectStandardInput=$true

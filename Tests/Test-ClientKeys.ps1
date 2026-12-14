@@ -60,12 +60,24 @@ try {
     $serverHost = [string]$targets.server.sshHost
     [System.IO.File]::WriteAllText((Join-Path $stand 'Tunnel\RemoteDesktop\config\targets.json'), ($targets | ConvertTo-Json -Depth 8))
 
+    # The unchanged module makes its SSH calls into a local function in this fixture.
+    $fixtureEngine = Join-Path $root 'program\Engine'
+    $fixtureScripts = Join-Path $fixtureEngine 'Scripts'
+    [void][IO.Directory]::CreateDirectory($fixtureScripts)
+    Get-ChildItem -LiteralPath (Join-Path $AppRoot 'Engine') -File | Where-Object Extension -in '.ps1','.psm1' |
+        Copy-Item -Destination $fixtureEngine
+    Copy-Item -LiteralPath (Join-Path $scripts 'Manage-ClientKeys.ps1') -Destination $fixtureScripts
+    Add-Content -LiteralPath (Join-Path $fixtureEngine 'OpenSshTools.ps1') -Encoding UTF8 -Value 'function Resolve-AbkOpenSsh { param($DataRoot) [pscustomobject]@{ Ssh = "ssh" } }'
+
     # --- заглушка ssh ----------------------------------------------------------
     # ssh -o BatchMode=yes -o ConnectTimeout=10 <машина> <команда>: файл машины - её authorized_keys.
     $global:AbkStubDir = $stub
     function global:ssh {
-        $target = [string]$args[4]
-        $command = [string]$args[5]
+        $target = [string]$args[-2]
+        $command = [string]$args[-1]
+        if ($command -match '-EncodedCommand\s+(\S+)$') {
+            $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
+        }
         $file = Join-Path $global:AbkStubDir ($target + '.txt')
         if (-not (Test-Path -LiteralPath $file)) { $global:LASTEXITCODE = 255; return }
         $rows = @(Get-Content -LiteralPath $file)
@@ -89,7 +101,7 @@ try {
 
     function Invoke-Keys([hashtable]$Arguments) {
         $global:LASTEXITCODE = 0
-        $said = @(& (Join-Path $scripts 'Manage-ClientKeys.ps1') @Arguments 6>&1 2>&1 | ForEach-Object { "$_" })
+        $said = @(& (Join-Path $fixtureScripts 'Manage-ClientKeys.ps1') @Arguments 6>&1 2>&1 | ForEach-Object { "$_" })
         return [pscustomobject]@{ Code = $LASTEXITCODE; Said = $said }
     }
     function Get-Machine([string]$Name) { @(Get-Content -LiteralPath (Join-Path $stub ($Name + '.txt')) -ErrorAction SilentlyContinue | Where-Object { $_ }) }
@@ -109,7 +121,7 @@ try {
     Set-Content -LiteralPath (Join-Path $stub 'base-lan.txt') -Value @($one, 'ssh-ed25519 AAAAFOREIGNLINE0000 somebody')
     Set-Content -LiteralPath (Join-Path $stub ($serverHost + '.txt')) -Value @($two)
 
-    # Сценарий узнаёт «эту машину» по имени компьютера и в план её не берёт: на AUDION-BASE из
+    # Сценарий узнаёт «эту машину» по имени компьютера и в план её не берёт: на SAMPLE-BASE из
     # плана ушла бы BASE стенда, на LANA-HOME - HOME. Стенд - ничья машина.
     $env:COMPUTERNAME = 'ABK-STAND'
 

@@ -366,29 +366,26 @@ if ($Check) {
         #
         # Прежний осмотр читал файл и, получив отказ, говорил «прописано 0 из
         # 1» при живом ключе, который прекрасно пускал.
-        $mine = @($keys | Where-Object {
-            Test-Path -LiteralPath (Join-Path $HOME ('.ssh\{0}_ed25519' -f ($_.Name -replace '_ed25519$', '')))
-        })
+        $engine = Join-Path (Split-Path -Parent $TunnelRoot) 'Engine'
+        Import-Module (Join-Path $engine 'BackupEngine.psm1') -DisableNameChecking
+        . (Join-Path $engine 'OpenSshTools.ps1')
+        . (Join-Path $engine 'SshDiagnostics.ps1')
+        $profile = Join-Path $HOME '.ssh'
+        $mine = Get-AbkMachineKey -Store $ClientStore -SshDir $profile -Preferred (Get-AbkSuggestedName) -DataRoot $DataRoot
 
-        if (-not $mine.Count) {
+        if (-not $mine) {
             Write-Line ("Ключи доступа: в CLIENTS {0} ({1}); приватных ключей здесь нет, проверить входом нечем" -f
                 $keys.Count, (($keys | ForEach-Object { $_.Name }) -join ', ')) 'Gray'
         } else {
-            foreach ($key in $mine) {
-                $file = Join-Path $HOME ('.ssh\{0}_ed25519' -f ($key.Name -replace '_ed25519$', ''))
-                $was = $ErrorActionPreference
-                $ErrorActionPreference = 'Continue'
-                try {
-                    $answer = & ssh -o BatchMode=yes -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new `
-                        -o IdentitiesOnly=yes -i $file ('{0}@127.0.0.1' -f $env:USERNAME) 'echo ok' 2>$null
-                } finally {
-                    $ErrorActionPreference = $was
-                }
-                $ok = ("$answer".Trim() -eq 'ok')
-                Write-Line ("Ключ {0}: {1}" -f $key.Name,
-                    $(if ($ok) { 'пускает (проверено входом)' } else { 'не пускает' })) `
-                    $(if ($ok) { 'Green' } else { 'Yellow' })
-            }
+            $client = Resolve-AbkOpenSsh -DataRoot $DataRoot
+            $answer = Invoke-AbkOpenSshLocal -File $client.Ssh -TimeoutSeconds 10 -Arguments @('-F','none',
+                '-o','BatchMode=yes','-o','ConnectTimeout=6','-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no',
+                '-o','IdentitiesOnly=yes','-i',(Join-Path $profile $mine),'-l',$env:USERNAME,'127.0.0.1','echo ok')
+            $ok = $answer.Code -eq 0 -and $answer.Out.Trim() -eq 'ok'
+            $detail = if ($ok) { 'пускает (проверено входом)' }
+                elseif ($answer.TimedOut) { 'превышено время ожидания' }
+                else { Get-AbkSshFailure -Text $answer.Err -ExitCode $answer.Code }
+            Write-Line ("Ключ {0}: {1}" -f $mine, $detail) $(if ($ok) { 'Green' } else { 'Yellow' })
         }
     }
 

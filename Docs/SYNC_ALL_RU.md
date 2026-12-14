@@ -74,12 +74,25 @@ before существует только временно для отката н
 Git или подходящего Python SYNC ALL сразу говорит, что поставить. Враппер запускается
 через App/AudionPs.exe. Буква диска не зашита.
 
+SYNC ALL выбирает нативный Windows OpenSSH по возможностям `ssh -Q kex` и
+версии. При автоматическом выборе приоритет получает клиент с гибридным KEX.
+Явный выбор хранится в `DATA/config/openssh.json`, например
+`{"clientDirectory":"D:/Tools/OpenSSH"}`. Относительный путь отсчитывается от
+DATA. Один и тот же `ssh.exe` запускает каталог, Git и переход к Forgejo через
+MAIN VPS. На обоих переходах действуют строгая проверка host keys и запрет
+автоматического обновления доверия.
+
 ```text
 Runs\sync-backup.cmd -Root "<DATA>" -WhatIf -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -NoPause
+Runs\sync-backup.cmd -Root "<DATA>" -RequireHybridKex -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -Only "Audion Portal,Forgejo Mirror" -NoPause
 Runs\sync-backup.cmd -Root "<DATA>" -Snapshot "<архив.tar.gz>" -NoPause
 ```
+
+`-RequireHybridKex` ограничивает обмен гибридными алгоритмами на каждом
+переходе. Операция останавливается, если клиент или одна из сторон не может
+согласовать такой обмен. В обычном режиме действуют настройки совместимости.
 
 DRY RUN читает каталог по SSH, но ничего не пишет в DATA и не скачивает архив.
 -Only ограничивает установку, а не полноту проверки входа. -Snapshot использует

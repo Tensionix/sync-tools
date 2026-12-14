@@ -133,7 +133,8 @@ public partial class MainWindow
             };
         if (answer.Fields.TryGetValue("mainCloudflared", out var cloudflared))
             said["server"] = new Dictionary<string, string> { ["cloudflaredHost"] = cloudflared };
-        var answers = Path.Combine(Paths.State, $"setup-answers-{Guid.NewGuid():N}.json");
+        var answers = DataRoot.File_(Path.Combine("config", $"setup-answers-{Guid.NewGuid():N}.json"));
+        Directory.CreateDirectory(Path.GetDirectoryName(answers)!);
         File.WriteAllText(answers, JsonSerializer.Serialize(said));
         RunSetup("АДРЕСА МАШИН", "Set-Targets.ps1", new[] { "-AnswerFile", answers }, onSuccess: () =>
         {

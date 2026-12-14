@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Threading;
@@ -66,9 +68,41 @@ public static class Sources
         foreach (var cloud in clouds) _all[cloud.Key] = cloud;
     }
 
+    // Only named panel destinations are loaded. Never treat a missing bucket as LOCAL.
+    public static string PrivateTarget => _all.TryGetValue("backup", out var bucket) ? bucket.Remote + "/Projects" : "";
+    static Dictionary<string, string> ReadBuckets()
+    {
+        var result = new Dictionary<string, string>();
+        var file = DataRoot.File_(Path.Combine("config", "agent.json"));
+        try
+        {
+            if (File.Exists(file))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                foreach (var prop in doc.RootElement.GetProperty("aliases").EnumerateObject())
+                    if (prop.Name is "backup" or "share" or "media" or "releases" or "vault" &&
+                        prop.Value.GetString() is string remote && Regex.IsMatch(remote, @"\Ar2:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z"))
+                        result[prop.Name] = remote;
+            }
+            if (!result.ContainsKey("backup"))
+            {
+                using var plan = JsonDocument.Parse(File.ReadAllText(DataRoot.File_(Path.Combine("config", "mirror.json"))));
+                if (plan.RootElement.GetProperty("bucket").GetString() is string remote &&
+                    Regex.IsMatch(remote, @"\Ar2:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z")) result["backup"] = remote;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException) { }
+        if (result.TryGetValue("backup", out var backup))
+        {
+            result["daily"] = backup + "/daily";
+        }
+        return result;
+    }
+
     static Dictionary<string, Source> Build()
     {
         var data = DataRoot.Path_;
+        var buckets = ReadBuckets();
         var list = new[]
         {
             new Source { Key = "local", Label = "LOCAL", Tip = "Диски этой машины." },
@@ -87,20 +121,20 @@ public static class Sources
             // SECOND VPS: what must lie closer goes here - from home the road to it is straight, without a VPN.
             new Source { Key = "second", Label = "SECOND VPS", Remote = "second:", RemoteCf = "second-cf:", Probe = "second", Root = "/",
                 Tip = "SECOND VPS по ssh. Из дома маршрут прямой, из сетей с фильтрацией его ssh рвут — тогда работает запасной поверх cloudflared. Отсюда файл уходит и на машины, и в R2." },
-            new Source { Key = "backup", Label = "R2 BACKUP", Remote = "r2:audion-backup",
+            new Source { Key = "backup", Label = "R2 BACKUP", Remote = buckets.GetValueOrDefault("backup", "r2-unconfigured:"),
                 Tip = "R2 bucket резервов: ночные снимки MAIN VPS в daily и PRIVATE BACKUP в Projects." },
-            new Source { Key = "releases", Label = "R2 RELEASES", Remote = "r2:audion-releases", Tip = "R2 bucket релизов: то, что отдаёт dl.audion.dev." },
-            new Source { Key = "share", Label = "R2 SHARE", Remote = "r2:audion-share", Tip = "Временные публичные ссылки и видео-хостинг share.audion.dev." },
-            new Source { Key = "media", Label = "R2 MEDIA", Remote = "r2:audion-media", Tip = "R2 bucket с видео и картинками — то, что показывают страницы и заметки." },
-            new Source { Key = "vault", Label = "R2 VAULT", Remote = "r2:audion-vault", Tip = "Общее хранилище заметок портала vault.audion.dev — то, что портал показывает без ключа v в адресе." },
-            new Source { Key = "daily", Label = "СНИМКИ", Remote = "r2:audion-backup/daily", Tip = "Ночные снимки MAIN VPS по датам — источник для зеркала." },
+            new Source { Key = "releases", Label = "R2 RELEASES", Remote = buckets.GetValueOrDefault("releases", "r2-unconfigured:"), Tip = "R2 bucket релизов: то, что отдаёт dl.audion.dev." },
+            new Source { Key = "share", Label = "R2 SHARE", Remote = buckets.GetValueOrDefault("share", "r2-unconfigured:"), Tip = "Временные публичные ссылки и видео-хостинг share.audion.dev." },
+            new Source { Key = "media", Label = "R2 MEDIA", Remote = buckets.GetValueOrDefault("media", "r2-unconfigured:"), Tip = "R2 bucket с видео и картинками — то, что показывают страницы и заметки." },
+            new Source { Key = "vault", Label = "R2 VAULT", Remote = buckets.GetValueOrDefault("vault", "r2-unconfigured:"), Tip = "Общее хранилище заметок портала vault.audion.dev — то, что портал показывает без ключа v в адресе." },
+            new Source { Key = "daily", Label = "СНИМКИ", Remote = buckets.GetValueOrDefault("daily", "r2-unconfigured:"), Tip = "Ночные снимки MAIN VPS по датам — источник для зеркала." },
             new Source { Key = "data", Label = "ДАННЫЕ", Root = data, Tip = "Папка данных: снимки, библиотека репозиториев, ключи Tunnel\\SSH." },
             new Source { Key = "store", Label = "GOLDEN COPY", Root = Path.Combine(data, "Tunnel", "SSH"), Tip = "Golden copy ключей - Tunnel\\SSH. EXPORT KEYS в неё не пишет никогда." },
             new Source { Key = "kit", Label = "EXPORT KEYS", Root = Path.Combine(data, "Tunnel", "Export"), Tip = "Export Keys - ключи, собранные с живой машины: их предпочитает IMPORT KEYS." },
             new Source { Key = "profile", Label = "ПРОФИЛЬ", Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh"), Tip = "Профиль пользователя — место, где ключи ищет ssh." },
             new Source { Key = "rclone", Label = "КЛЮЧИ R2", Root = Path.Combine(data, "config", "rclone"), Tip = "Ключи к R2 bucket в папке данных." },
         };
-        return list.ToDictionary(s => s.Key, StringComparer.OrdinalIgnoreCase);
+        return list.Where(s => s.Remote != "r2-unconfigured:").ToDictionary(s => s.Key, StringComparer.OrdinalIgnoreCase);
     }
 
     static readonly string[] Machines = { "base", "laptop", "work", "home", "dad", "server", "second", "local" };
@@ -121,7 +155,8 @@ public static class Sources
 
     /// <summary>What a panel of the section can show. CLOUDS begins with the attached clouds, in the order they were attached.</summary>
     public static string[] Of(Section section) =>
-        section.Key == "clouds" ? _all.Values.Where(s => s.Cloud).Select(s => s.Key).Concat(section.Sources).ToArray() : section.Sources;
+        section.Key == "clouds" ? _all.Values.Where(s => s.Cloud).Select(s => s.Key).Concat(section.Sources).ToArray() :
+        section.Sources.Where(_all.ContainsKey).ToArray();
 
     // ------------------------------------------------------------ routes
 

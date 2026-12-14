@@ -4,7 +4,8 @@
 
 **Contents**
 
-- [2.5.3 — unreleased](#253--unreleased)
+- [2.6.0 — 14 December 2026](#260--14-december-2026)
+- [2.5.3 — 4 December 2026](#253--4-december-2026)
 - [2.5.2 — 28 October 2026](#252--28-october-2026)
 - [2.5.1 — 27 October 2026](#251--27-october-2026)
 - [2.5.0 — 24 October 2026](#250--24-october-2026)
@@ -66,7 +67,19 @@
 - [1.1.0 — 5 September 2026](#110--5-september-2026)
 - [1.0.0 — 5 September 2026](#100--5-september-2026)
 
-## 2.5.3 — unreleased
+## 2.6.0 — 14 December 2026
+
+**Chat and command line.** Use `Runs\agent.cmd` to check connectivity, copy and compare files, update Forgejo
+mirrors and verify a backup without opening the window. Preview SYNC ALL with a dry run. The
+[CLI guide](AGENT_EN.md) lists commands and examples.
+
+**Machine settings stay in the selected data folder.** The window and CLI share connection settings.
+R2 destinations, logs and the rclone cache follow the selected DATA folder.
+
+**SSH and key recovery.** Route checks, Git and the connection to Forgejo through MAIN VPS use the same
+OpenSSH client. The restore process checks file permissions on recovered keys.
+
+## 2.5.3 — 4 December 2026
 
 **The first start opens SETUP.** DATA FOLDER, RESTORE, and SSH/SFTP come first with a highlighted background.
 A summary appears below the buttons and the terminal shows the route table and failure details.
@@ -627,7 +640,7 @@ and now share one list. The default network of the `WG BASE-ROUTER` wizard with 
 empty `routes.txt` is `192.168.10.0/24`, in the window and in `setup-base-vpn.cmd`.
 Machines pick the new rule up on the next `setup-ssh-server.cmd` run.
 
-**PRIVATE BACKUP stores the snapshot under `audion-backup/Projects`.** The default
+**PRIVATE BACKUP stores the snapshot under `<bucket>/Projects`.** The default
 R2 path changed from `builders` to `Projects`; `-Remote` still overrides it.
 
 ## 1.15.3 — 15 September 2026
@@ -1407,7 +1420,7 @@ repaired there, and used in transport.
 
 **SERVER MIRROR and R2 BACKUP merged into STORAGE.** Both sections were about
 the same thing — where the copies live. The panels now show nightly snapshots,
-the data folder, the `audion-backup`, `audion-releases` and `audion-share`
+the data folder, the `R2 BACKUP`, `R2 RELEASES` and `R2 SHARE`
 buckets and the server itself at once: a file goes from a bucket to the server
 and back without switching sections. The R2 upload buttons moved into the same
 bar, on the right.

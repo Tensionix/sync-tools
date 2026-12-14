@@ -23,7 +23,7 @@ the access to the home machines. Plus a snapshot of the private Build-stack
 archives into the R2 bucket.
 
 MAIN VPS takes its own backup — every night at 01:00, by the
-`audion-backup.timer` unit — and puts it into `r2:audion-backup/daily/YYYY-MM-DD`.
+`audion-backup.timer` unit — and puts it into `r2:<bucket>/daily/YYYY-MM-DD`.
 Only the machine that holds the data folder can fetch that snapshot onto a
 local disk: MAIN VPS will not knock on a home computer. That fetching is what
 this program does.
@@ -460,13 +460,13 @@ other panel, F8 deletes, and Esc brings the folder itself back.
 
 F3 puts into the clipboard the public links to what is marked, one a line, and
 repeats them in the log. It works in a panel that stands in an R2 bucket with a
-site of its own: `audion-share`, `audion-media`, `audion-releases`,
-`audion-vault`. Nothing is uploaded or changed: a link is built from the place
+site of its own: `R2 SHARE`, `R2 MEDIA`, `R2 RELEASES`,
+`R2 VAULT`. Nothing is uploaded or changed: a link is built from the place
 of the object.
 
 Where a site serves only the paths that were opened, a link to a closed path is
 marked as closed: it is built, but will work once the path is opened. Links to
-`audion-vault` stand behind Access and open only for the owner.
+`R2 VAULT` stand behind Access and open only for the owner.
 
 ### The editor — F4
 
@@ -619,7 +619,7 @@ means the routes now are not the defaults.
 The probe decides — at startup and on the `PORT 22 TCP PING` button
 (TUNNEL → NET). Next to it stands `DIAGNOSTICS`: it walks every route to BASE and
 writes which ones live, how fast they answer and how many folders they read;
-the report goes into `logs`. In an unfamiliar network it is the place to start:
+the report goes into `DATA\logs`. In an unfamiliar network it is the place to start:
 it answers "what do I work through right now".
 
 **Routes by machine.** One choice for all does not always fit: the home network
@@ -662,7 +662,7 @@ MAIN VPS button in the machine row opens a console by that same name.
 The right third of the window. Both the window and the scripts write here —
 line by line, coloured: step headings, successes, warnings. Red is left only
 for what really broke. Every line with its time also goes into the file of the
-day, `logs\gui-YYYYMMDD.log` in the program folder: a machine far away is taken
+day, `logs\gui-YYYYMMDD.log` in the data folder. A machine far away is taken
 apart by that file.
 
 `COPY` puts what the panel holds into the clipboard — its last three thousand
@@ -859,7 +859,7 @@ without a dialog and continues. A changed fingerprint is not replaced;
 inspection and removal do not accept new hosts. Confirmation is unavailable
 with redirected input: run setup in its separate window.
 
-Setup progress and each route's errors are saved under the program's `logs`
+Setup progress and each route's errors are saved under the data folder's `logs`
 folder as `ssh-beacon-setup-<date>-<time>-<pid>.log`. A fallback error no longer
 hides why the selected VPS failed. A missing `IdentityFile` is reported as a
 private key path problem.
@@ -1061,7 +1061,6 @@ The scripts of `Engine\Scripts` run under the program's own PowerShell:
     Tools\PeaZip\                  the archiver
     Tools\edit\, Tools\micro\      the editors of F4
     App\config\                    rows of buttons, the dictionary, row colours, mask groups
-    logs\                          the log of the window by day and the logs of the wizards
     Assets\SyncTools.ico, .png, .svg   the icon
     config\version.json            version
     config\profile.json            pointer: where this machine's data folder is
@@ -1070,6 +1069,7 @@ The scripts of `Engine\Scripts` run under the program's own PowerShell:
 
 **In the data:**
 
+    logs\                          the log of the window by day and the logs of the wizards
     Snapshots\                     the latest MAIN VPS snapshot, whole
     MAIN VPS Backup\               MAIN VPS's units, scripts and documents
     Forgejo Mirror\                bare copies of the repositories

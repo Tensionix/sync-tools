@@ -3,7 +3,7 @@
 Created: 2026-09-09
 Tool: built-in image_gen (not CLI/API fallback)
 Asset: SyncTools.png
-Source: C:\Users\Audion\.codex\generated_images\01a0807f-c83d-7ca1-bf67-769505dd76ad\exec-66770fda-f489-4520-9d7d-4de4f045e557.png
+Source: generated locally for this project
 
 Concept: two opposing flows forming a compact S, representing file synchronization and connection between machines. Azure and sea green relate to the current interface accents. No lettering, so the symbol can serve as a desktop application icon.
 

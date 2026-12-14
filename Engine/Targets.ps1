@@ -144,7 +144,8 @@ function Test-AbkSshHost {
     #>
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Name,
-        [string]$Path = ''
+        [string]$Path = '',
+        [string]$DataRoot = ''
     )
 
     if (-not $Name) { return $false }
@@ -152,8 +153,8 @@ function Test-AbkSshHost {
         if ($entry.Names -contains $Name) { return $true }
     }
 
-    $ssh = Get-Command ssh -ErrorAction SilentlyContinue
-    if (-not $ssh) { return $false }
+    . (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
+    try { $ssh = (Resolve-AbkOpenSsh -DataRoot $DataRoot).Ssh } catch { return $false }
     $arguments = @('-G')
     if ($Path) { $arguments += @('-F', $Path) }
     $arguments += $Name
@@ -162,7 +163,7 @@ function Test-AbkSshHost {
     $was = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $shown = @(& $ssh.Source @arguments 2>$null)
+        $shown = @(& $ssh @arguments 2>$null)
         $code = $LASTEXITCODE
     } catch {
         $code = 1

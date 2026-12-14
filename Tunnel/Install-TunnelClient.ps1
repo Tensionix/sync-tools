@@ -278,7 +278,8 @@ Host audion-vps
     ProxyCommand $proxy
     ServerAliveInterval 30
     ServerAliveCountMax 3
-    StrictHostKeyChecking accept-new
+    StrictHostKeyChecking yes
+    UpdateHostKeys no
 "@
     } else {
         Write-Warn 'audion-vps не прописан: имени MAIN VPS для cloudflared нет в targets.json - SETUP → АДРЕСА'

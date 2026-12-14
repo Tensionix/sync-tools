@@ -59,6 +59,7 @@ $values = @{
     SERVER_SSH_HOST = 'audion-vps'
     SECOND_SSH_HOST    = 'second-vps'
     SECOND_SSH_HOST_CF = 'second-vps-cf'
+    SSH_CLIENT     = '"E:/Native OpenSSH/ssh.exe"'
     KNOWN_HOSTS     = 'E:/Program/config/rclone/known_hosts'
 }
 

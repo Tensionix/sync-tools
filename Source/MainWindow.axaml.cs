@@ -371,7 +371,7 @@ public partial class MainWindow : Window
         bool same = before.Sources.SequenceEqual(section.Sources);
         if (openPanels && (!same || !_opened))
         {
-            LeftPanel.Open(section.Left);
+            LeftPanel.Open(Sources.All.ContainsKey(section.Left) ? section.Left : "local");
             RightPanel.Open(section.Right);
         }
         _opened = true;

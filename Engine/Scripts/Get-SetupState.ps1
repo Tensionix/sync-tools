@@ -35,7 +35,7 @@
     Where the profile keeps its keys. ~\.ssh by default; a test names a throwaway folder.
 
 .EXAMPLE
-    .\Get-SetupState.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -ClientName audion-carbon
+    .\Get-SetupState.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -ClientName sample-carbon
 #>
 [CmdletBinding()]
 param(
@@ -53,13 +53,13 @@ Import-Module (Join-Path $AppRoot 'Engine\BackupRclone.psm1') -Force -DisableNam
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
 $data = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
 if (-not $SshDir) { $SshDir = Join-Path $HOME '.ssh' }
-$own = $ClientName -replace '_ed25519$', ''
+$own = $ClientName
 # The key of this machine, by the data folder and the profile: its public half lies in CLIENTS
 # and the private one beside it in the profile. The name the window remembers is only a hint -
 # a fresh copy of the program has none, and pointing at the data folder must be the whole setup.
 # Asked once: both dots of the keys stand on the answer.
 $machineKey = ''
-try { $machineKey = [string](Get-AbkMachineKey -Store (Join-Path $data 'Tunnel\SSH\clients') -SshDir $SshDir -Preferred $own) } catch { }
+try { $machineKey = [string](Get-AbkMachineKey -Store (Join-Path $data 'Tunnel\SSH\clients') -SshDir $SshDir -Preferred $own -DataRoot $data) } catch { }
 
 function Test-Quietly([scriptblock]$Question) {
     # A dot that cannot be asked is a grey dot, not a stopped script.

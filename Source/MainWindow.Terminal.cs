@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using AudionSyncTools.Core;
@@ -77,17 +78,13 @@ public partial class MainWindow
         Journal.Add(Lang.T("терминал: ") + found);
     }
 
-    void OpenTerminal(Target target)
+    async void OpenTerminal(Target target)
     {
+        using var pending = Pending();
         var caption = target.Caption;
-        // A target may have a host of its own in ~\.ssh\config: MAIN VPS goes that way - it has no home address at all.
-        if (target.SshHost.Length > 0)
-        {
-            if (StartConsole("ssh", target.SshHost)) SetStatus(Lang.F("терминал {0}: ssh {1}", target.Key, target.SshHost));
-            return;
-        }
+        bool configuredHost = target.SshHost.Length > 0;
         // HOME and WORK were set up beforehand without addresses: until they are written in, the button says so instead of dropping ssh into the void.
-        if (!target.HasAddress)
+        if (!configuredHost && !target.HasAddress)
         {
             SetStatus(Lang.F("{0}: адреса нет - заводим", caption));
             Act("SetupTargetsButton", "АДРЕСА");
@@ -95,18 +92,32 @@ public partial class MainWindow
         }
 
         var route = Sources.All.ContainsKey(target.Key) ? Sources.RouteName(target.Key) : "";
+        bool direct = Sources.LanUp.TryGetValue(target.Key, out var up) && up;
+        var terminal = FindTerminal();
+        bool useTabby = !configuredHost && direct && route is not (Sources.RouteMain or Sources.RouteCf or Sources.RouteVia)
+            && string.Equals(Path.GetFileName(terminal), "Tabby.exe", StringComparison.OrdinalIgnoreCase);
+        var client = useTabby ? "" : await Task.Run(Ssh.SelectClient);
+        if (client is null)
+        {
+            Journal.Add(Lang.T("[окно] не удалось выбрать OpenSSH. Проверь SSH/SFTP в SETUP."));
+            return;
+        }
+        if (configuredHost)
+        {
+            if (StartConsole(client, target.SshHost)) SetStatus(Lang.F("терминал {0}: ssh {1}", target.Key, target.SshHost));
+            return;
+        }
         // The names of the routes in ~\.ssh\config: base-direct, base-cf, laptop-ssh. Through SECOND VPS
         // the name is the machine's own - the jump is described there, in the config.
         var hostName = route switch
         {
             // The same choice the panel makes: the machine's own forward first, if the config has it, else the jump through MAIN VPS.
-            Sources.RouteMain => Ssh.Knows(target.Key + "-ssh") ? target.Key + "-ssh" : target.Key + "-direct",
+            Sources.RouteMain => Ssh.Knows(target.Key + "-ssh", client) ? target.Key + "-ssh" : target.Key + "-direct",
             Sources.RouteCf => target.Key + "-cf",
             Sources.RouteVia => target.Key,
             _ => "",
         };
 
-        bool direct = Sources.LanUp.TryGetValue(target.Key, out var up) && up;
         if (hostName.Length == 0)
         {
             if (direct)
@@ -124,7 +135,7 @@ public partial class MainWindow
                     knownHosts = config.GetValueOrDefault("known_hosts_file", "");
                     if (int.TryParse(config.GetValueOrDefault("port", ""), out var p) && p is > 0 and < 65536) port = p;
                 }
-                var (file, arguments) = TerminalLaunch(FindTerminal(), address, user, port, keyFile, knownHosts);
+                var (file, arguments) = TerminalLaunch(terminal, client, address, user, port, keyFile, knownHosts);
                 try
                 {
                     Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, Arguments = arguments });
@@ -135,22 +146,22 @@ public partial class MainWindow
             }
             hostName = target.Key;
         }
-        else if (!Ssh.Knows(hostName))
+        else if (!Ssh.Knows(hostName, client))
         {
             // A route is chosen and ssh has no name for it: better said than going the wrong way in silence.
             SetStatus(Lang.F("{0}: маршрута {1} нет в ~\\.ssh\\config", caption, hostName));
             return;
         }
-        if (StartConsole("ssh", hostName)) SetStatus(Lang.F("терминал {0}: ssh {1}", target.Key, hostName));
+        if (StartConsole(client, hostName)) SetStatus(Lang.F("терминал {0}: ssh {1}", target.Key, hostName));
     }
 
-    /// <summary>A program in a console window of its own: cmd /c start "" ssh name.</summary>
+    /// <summary>Open the selected client directly in a console window.</summary>
     static bool StartConsole(string program, string argument)
     {
         try
         {
-            var info = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var arg in new[] { "/c", "start", "", program, argument }) info.ArgumentList.Add(arg);
+            var info = new ProcessStartInfo(program) { UseShellExecute = true };
+            foreach (var arg in new[] { "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "--", argument }) info.ArgumentList.Add(arg);
             Process.Start(info)?.Dispose();
             return true;
         }
@@ -176,7 +187,7 @@ public partial class MainWindow
     }
 
     /// <summary>Tabby takes ssh://; any other terminal gets ssh.exe with the address, the key and the known hosts of the transport.</summary>
-    static (string File, string Arguments) TerminalLaunch(string? terminal, string address, string user, int port, string keyFile, string knownHosts)
+    static (string File, string Arguments) TerminalLaunch(string? terminal, string client, string address, string user, int port, string keyFile, string knownHosts)
     {
         var name = terminal is null ? "" : Path.GetFileName(terminal);
         if (terminal is not null && name.Equals("Tabby.exe", StringComparison.OrdinalIgnoreCase))
@@ -184,16 +195,16 @@ public partial class MainWindow
             var host = address.Contains(':') ? "[" + address + "]" : address;
             return (terminal, Quote($"ssh://{Uri.EscapeDataString(user)}@{host}:{port}"));
         }
-        var args = new List<string> { "-p", port.ToString(), "-l", user, "-o", "StrictHostKeyChecking=yes" };
+        var args = new List<string> { "-p", port.ToString(), "-l", user, "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no" };
         if (keyFile.Length > 0) args.AddRange(new[] { "-i", keyFile, "-o", "IdentitiesOnly=yes" });
         if (knownHosts.Length > 0) args.AddRange(new[] { "-o", $"UserKnownHostsFile=\"{knownHosts}\"" });
-        args.Add(address);
-        var file = "ssh.exe";
+        args.AddRange(new[] { "--", address });
+        var file = client;
         bool viaWt = terminal is not null && (name.Equals("wt.exe", StringComparison.OrdinalIgnoreCase) || name.Equals("WindowsTerminal.exe", StringComparison.OrdinalIgnoreCase));
         if (viaWt)
         {
             file = terminal!;
-            args.InsertRange(0, new[] { "new-tab", "ssh.exe" });
+            args.InsertRange(0, new[] { "new-tab", client });
         }
         return (file, string.Join(" ", args.Select(a => Quote(a, viaWt))));
     }

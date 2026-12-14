@@ -53,7 +53,7 @@ function Get-AbkRcloneArgs {
 
     $configPath = if ($script:AbkConfigPath) { $script:AbkConfigPath }
                   else { Get-AbkWorkPath -AppRoot $AppRoot -DataRoot $DataRoot -Rel 'config\rclone\rclone.conf' }
-    $cacheDir = Join-Path $AppRoot '._runtime\rclone-cache'
+    $cacheDir = Get-AbkWorkPath -AppRoot $AppRoot -DataRoot $DataRoot -Rel '._runtime\rclone-cache'
     if ($EnsureDirectories) {
         New-Item -ItemType Directory -Path (Split-Path -Parent $configPath) -Force | Out-Null
         New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
@@ -121,6 +121,8 @@ function Get-AbkRcloneEnvironment {
 
     return @{
         AWS_SHARED_CREDENTIALS_FILE = (Get-AbkCredentialsPath -AppRoot $AppRoot -DataRoot $DataRoot)
+        AWS_CONFIG_FILE = 'NUL'
+        AWS_EC2_METADATA_DISABLED = 'true'
         RCLONE_S3_NO_CHECK_BUCKET = 'true'
     }
 }

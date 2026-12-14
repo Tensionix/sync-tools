@@ -60,6 +60,9 @@ $TunnelRoot = Split-Path $Here -Parent
 # ключей — нет. Путь считается от корня инструментов, буква диска не зашита.
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\DataRoot.ps1')
 $DataRoot = Get-AbkDataRootPath -AppRoot (Split-Path -Parent $TunnelRoot) -Root $Root
+. (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\OpenSshTools.ps1')
+$selectedSsh = Resolve-AbkOpenSsh -DataRoot $DataRoot
+$ssh = $selectedSsh.Ssh
 # SECOND VPS: адрес, ключ и учётная запись из targets.json.
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\Targets.ps1')
 $SecondVps  = Get-AbkSecondVps -AppRoot (Split-Path -Parent $TunnelRoot) -DataRoot $DataRoot
@@ -92,7 +95,7 @@ function Test-Port {
 }
 
 $sshCommon = @('-i', $SshKey, '-p', [string]$SecondVps.Port, '-o','BatchMode=yes',
-               '-o','StrictHostKeyChecking=accept-new',
+               '-o','StrictHostKeyChecking=yes',
                '-o',("UserKnownHostsFile=" + $SshThrowaway))
 
 Write-Host "`n=== Рабочий стол: $($t.desc) ===`n" -ForegroundColor Cyan
@@ -152,7 +155,7 @@ foreach ($leg in @("$Target-direct", "$Target-cf", "$Target-ssh")) {
     Write-Host "  пробую маршрут $leg ..." -ForegroundColor Gray
     $argsLeg = @(
         '-o','BatchMode=yes',
-        '-o','StrictHostKeyChecking=accept-new',
+        '-o','StrictHostKeyChecking=yes',
         '-o',("UserKnownHostsFile=" + $SshThrowaway),
         '-o','ExitOnForwardFailure=yes',
         '-o','ConnectTimeout=10',
@@ -199,7 +202,7 @@ if (-not $ServerHost) {
 }
 Write-Host "  маршрутов через MAIN VPS нет, пробую через SECOND VPS" -ForegroundColor Yellow
 Write-Host "  проверяю доступность $($t.host):$($t.port) через SECOND VPS..." -ForegroundColor Gray
-$probe = & ssh @sshCommon $SshTarget "timeout 6 bash -c 'echo > /dev/tcp/$($t.host)/$($t.port)' 2>/dev/null && echo open || echo shut" 2>$null
+$probe = & $ssh @sshCommon $SshTarget "timeout 6 bash -c 'echo > /dev/tcp/$($t.host)/$($t.port)' 2>/dev/null && echo open || echo shut" 2>$null
 $probe = ($probe | Out-String).Trim()
 
 if ($probe -ne 'open') {
@@ -225,7 +228,7 @@ Write-Host "  поднимаю проброс localhost:$local -> $($t.host):$($
 $argString = @(
     '-i', ('"{0}"' -f $SshKey), '-p', [string]$SecondVps.Port,
     '-o','BatchMode=yes',
-    '-o','StrictHostKeyChecking=accept-new',
+    '-o','StrictHostKeyChecking=yes',
     '-o',("UserKnownHostsFile=" + $SshThrowaway),
     '-o','ExitOnForwardFailure=yes',
     '-N','-L',$fwd,$SshTarget

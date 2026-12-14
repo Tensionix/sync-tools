@@ -972,13 +972,19 @@ function Add-AbkAuthorizedKey {
     param(
         [Parameter(Mandatory)][string]$SshHost,
         [Parameter(Mandatory)][string]$PublicKey,
-        [ValidateSet('windows', 'unix')][string]$Kind = 'unix'
+        [ValidateSet('windows', 'unix')][string]$Kind = 'unix',
+        [string]$DataRoot = ''
     )
 
-    $parts = $PublicKey.Trim() -split ' '
-    if ($parts.Count -lt 2) { return 'failed' }
+    $line = $PublicKey.Trim()
+    if ($line -match '[\r\n]') { return 'failed' }
+    $parts = $line -split '\s+', 3
+    if ($parts.Count -lt 2 -or $parts[0] -notmatch '^(ssh|ecdsa|sk)-[A-Za-z0-9@._+-]+$' -or
+        $parts[1] -notmatch '^[A-Za-z0-9+/]+={0,3}$') { return 'failed' }
     $body = $parts[1]
 
+    . (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
+    $ssh = (Resolve-AbkOpenSsh -DataRoot $DataRoot).Ssh
     $was = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
@@ -987,23 +993,23 @@ function Add-AbkAuthorizedKey {
             # трогаем только содержимое, ACL не переписываем.
             $probe = 'powershell -NoProfile -Command "if (Test-Path $env:ProgramData\ssh\administrators_authorized_keys) { Select-String -Path $env:ProgramData\ssh\administrators_authorized_keys -SimpleMatch -Pattern ''KEYBODY'' -Quiet } else { $false }"'
             $probe = $probe.Replace('KEYBODY', $body)
-            $seen = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost $probe 2>$null
+            $seen = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost $probe 2>$null
             if ($LASTEXITCODE -ne 0) { return 'unreachable' }
             if ("$seen".Trim() -eq 'True') { return 'already' }
 
-            $line = $PublicKey.Trim()
-            $write = 'powershell -NoProfile -Command "Add-Content -Path $env:ProgramData\ssh\administrators_authorized_keys -Value ''LINE''"'
-            $write = $write.Replace('LINE', $line)
-            $null = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost $write 2>$null
+            $write = 'Add-Content -Path $env:ProgramData\ssh\administrators_authorized_keys -Value ''LINE'''
+            $write = $write.Replace('LINE', $line.Replace("'", "''"))
+            $write = 'powershell -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($write))
+            $null = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost $write 2>$null
             if ($LASTEXITCODE -ne 0) { return 'failed' }
             return 'added'
         }
 
-        $seen = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost ("grep -qF '{0}' ~/.ssh/authorized_keys && echo yes || echo no" -f $body) 2>$null
+        $seen = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost ("grep -qF '{0}' ~/.ssh/authorized_keys && echo yes || echo no" -f $body) 2>$null
         if ($LASTEXITCODE -ne 0) { return 'unreachable' }
         if ("$seen".Trim() -eq 'yes') { return 'already' }
 
-        $null = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost ("mkdir -p ~/.ssh && chmod 700 ~/.ssh && printf '%s\n' '{0}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys" -f $PublicKey.Trim()) 2>$null
+        $null = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost ("mkdir -p ~/.ssh && chmod 700 ~/.ssh && printf '%s\n' '{0}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys" -f $line.Replace("'", "'\''")) 2>$null
         if ($LASTEXITCODE -ne 0) { return 'failed' }
         return 'added'
     } finally {
@@ -1022,21 +1028,26 @@ function Remove-AbkAuthorizedKey {
     param(
         [Parameter(Mandatory)][string]$SshHost,
         [Parameter(Mandatory)][string]$KeyBody,
-        [ValidateSet('windows', 'unix')][string]$Kind = 'unix'
+        [ValidateSet('windows', 'unix')][string]$Kind = 'unix',
+        [string]$DataRoot = ''
     )
 
+    if ($KeyBody -notmatch '^[A-Za-z0-9+/]+={0,3}$') { return 'failed' }
+
+    . (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
+    $ssh = (Resolve-AbkOpenSsh -DataRoot $DataRoot).Ssh
     $was = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         if ($Kind -eq 'windows') {
             $script = 'powershell -NoProfile -Command "$f=$env:ProgramData+''\ssh\administrators_authorized_keys''; if (-not (Test-Path $f)) { ''missing''; exit }; $rows=@(Get-Content $f); $keep=@($rows | Where-Object { $_ -notlike ''*KEYBODY*'' }); if ($keep.Count -eq $rows.Count) { ''missing'' } else { Set-Content -Path $f -Value $keep; ''removed'' }"'
             $script = $script.Replace('KEYBODY', $KeyBody)
-            $answer = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost $script 2>$null
+            $answer = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost $script 2>$null
             if ($LASTEXITCODE -ne 0) { return 'unreachable' }
             return "$answer".Trim()
         }
 
-        $answer = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost ("f=~/.ssh/authorized_keys; if [ ! -f `$f ]; then echo missing; elif grep -qF '{0}' `$f; then grep -vF '{0}' `$f > `$f.new && mv `$f.new `$f && chmod 600 `$f && echo removed; else echo missing; fi" -f $KeyBody) 2>$null
+        $answer = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost ("f=~/.ssh/authorized_keys; if [ ! -f `$f ]; then echo missing; elif grep -qF '{0}' `$f; then grep -vF '{0}' `$f > `$f.new && mv `$f.new `$f && chmod 600 `$f && echo removed; else echo missing; fi" -f $KeyBody) 2>$null
         if ($LASTEXITCODE -ne 0) { return 'unreachable' }
         return "$answer".Trim()
     } finally {
@@ -1057,17 +1068,20 @@ function Get-AbkAuthorizedKeys {
     param(
         [Parameter(Mandatory)][string]$SshHost,
         [ValidateSet('windows', 'unix')][string]$Kind = 'unix',
-        [ref]$Reachable = $null
+        [ref]$Reachable = $null,
+        [string]$DataRoot = ''
     )
 
+    . (Join-Path $PSScriptRoot 'OpenSshTools.ps1')
+    $ssh = (Resolve-AbkOpenSsh -DataRoot $DataRoot).Ssh
     $was = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         if ($Kind -eq 'windows') {
             $script = 'powershell -NoProfile -Command "$f=$env:ProgramData+''\ssh\administrators_authorized_keys''; if (Test-Path $f) { Get-Content $f }"'
-            $rows = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost $script 2>$null
+            $rows = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost $script 2>$null
         } else {
-            $rows = & ssh -o BatchMode=yes -o ConnectTimeout=10 $SshHost 'cat ~/.ssh/authorized_keys 2>/dev/null' 2>$null
+            $rows = & $ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10 -- $SshHost 'cat ~/.ssh/authorized_keys 2>/dev/null' 2>$null
         }
         $ok = ($LASTEXITCODE -eq 0)
         if ($Reachable) { $Reachable.Value = $ok }
@@ -1167,43 +1181,54 @@ function Get-AbkKeyInventory {
 }
 
 function Get-AbkMachineKey {
-    <#
-        Закрытая половина ЭТОЙ машины - та, которой она ходит на свои.
-
-        Имя машины окно помнит в настройках, но помнит не всегда: ключ мог
-        появиться до того, как настройки завели, или настройки могли уехать.
-        Поэтому имя - только подсказка, а решает связка: половина лежит в
-        `clients`, и если рядом, в профиле, есть парный закрытый файл - это и
-        есть ключ здешней машины.
-
-        Возвращает имя файла (`<машина>_ed25519`) или пустую строку.
-        Общий ключ старой схемы сюда не попадает: он не в `clients`.
-    #>
     [CmdletBinding()]
-    param(
-        [string]$Store = '',
-        [string]$SshDir = '',
-        [string]$Preferred = ''
-    )
+    param([string]$Store='', [string]$SshDir='', [string]$Preferred='', [string]$DataRoot='')
+    if (-not $Store -or -not $SshDir -or -not (Test-Path -LiteralPath $Store)) { return '' }
+    . (Join-Path $PSScriptRoot 'KeyPair.ps1')
 
-    if (-not $SshDir) { return '' }
-
+    # A name only disambiguates keys that are actually both in CLIENTS and in this profile.
+    $known = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $published = @()
+    foreach ($entry in @(Get-ChildItem -LiteralPath $Store -File -Filter '*.pub')) {
+        $key = Read-AbkPublicKey $entry.FullName
+        if ($key) {
+            [void]$known.Add($key.Type + ' ' + $key.Body)
+            $published += [pscustomobject]@{ File=$entry; Type=$key.Type }
+        }
+    }
+    $matches = @(foreach ($entry in @(Get-ChildItem -LiteralPath $SshDir -File -Filter '*.pub' -ErrorAction SilentlyContinue)) {
+        $key = Read-AbkPublicKey $entry.FullName
+        if ($key -and $known.Contains($key.Type + ' ' + $key.Body)) {
+            $private = Find-AbkPrivateHalf $entry
+            if ($private) { [pscustomobject]@{ Name=(Split-Path -Leaf $private); Type=$key.Type } }
+        }
+    })
+    # Older profiles may carry only the private half. Verify it against CLIENTS
+    # with ssh-keygen, without making a .pub or changing the profile's ACLs.
+    $keygen = ''
+    foreach ($entry in $published) {
+        $names = @($entry.File.BaseName)
+        if ($entry.Type -eq 'ssh-ed25519' -and $entry.File.BaseName -notlike '*_ed25519') {
+            $names += $entry.File.BaseName + '_ed25519'
+        }
+        foreach ($name in $names) {
+            if ($name -in $matches.Name) { continue }
+            $private = Join-Path $SshDir $name
+            if (-not (Test-Path -LiteralPath $private -PathType Leaf) -or (Test-Path -LiteralPath ($private + '.pub'))) { continue }
+            if (-not $keygen) { $keygen = (Resolve-AbkOpenSsh -DataRoot $DataRoot -Require ssh-keygen).Keygen }
+            $pair = Test-AbkKeyPair $private $entry.File.FullName $keygen
+            if ($pair.Ok) { $matches += [pscustomobject]@{ Name=$name; Type=$pair.Type } }
+        }
+    }
+    $matches = @($matches | Sort-Object Name -Unique)
     if ($Preferred) {
-        $named = '{0}_ed25519' -f $Preferred
-        if (Test-Path -LiteralPath (Join-Path $SshDir $named)) { return $named }
+        $named = $matches | Where-Object { $_.Name -eq $Preferred } | Select-Object -First 1
+        if ($named) { return $named.Name }
+        $legacy = $matches | Where-Object { $_.Type -eq 'ssh-ed25519' -and $_.Name -eq ($Preferred + '_ed25519') } | Select-Object -First 1
+        if ($legacy) { return $legacy.Name }
     }
-
-    if (-not $Store -or -not (Test-Path -LiteralPath $Store)) { return '' }
-
-    foreach ($half in @(Get-ChildItem -LiteralPath $Store -Filter '*.pub' -ErrorAction SilentlyContinue |
-            Sort-Object Name)) {
-        # Публичная половина в CLIENTS зовётся <имя>_ed25519.pub: суффикс уже в
-        # BaseName, второй раз его не клеим - иначе искали …_ed25519_ed25519.
-        $stem = $half.BaseName -replace '_ed25519$', ''
-        $candidate = '{0}_ed25519' -f $stem
-        if (Test-Path -LiteralPath (Join-Path $SshDir $candidate)) { return $candidate }
-    }
-
+    if ($matches.Count -gt 1) { throw 'Multiple CLIENTS keys are present in this profile. Choose the local client name.' }
+    if ($matches.Count) { return $matches[0].Name }
     return ''
 }
 

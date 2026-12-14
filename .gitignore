@@ -263,6 +263,7 @@ Tunnel/RemoteDesktop/config/targets.json
 # План зеркала: какие папки и с MAIN VPS или SECOND VPS берёт зеркало.
 # У каждого свои, поэтому в историю идёт образец config\mirror.sample.json.
 config/mirror.json
+config/agent.json
 
 # Указатель на папку данных: у каждой машины свой, и в истории от него один
 # шум. Окно пишет его само, когда выбирают профиль.

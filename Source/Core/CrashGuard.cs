@@ -130,7 +130,7 @@ public static class CrashGuard
         // The journal may be the very thing that failed: a line that cannot be written is not worth a second error.
         try
         {
-            var where = file.Length > 0 ? Path.Combine("logs", Path.GetFileName(file)) : "logs";
+            var where = file.Length > 0 ? file : "DATA/logs";
             Journal.Add(Lang.F("[окно] действие не вышло: {0} - подробности в {1}", error.Message, where));
         }
         catch { }

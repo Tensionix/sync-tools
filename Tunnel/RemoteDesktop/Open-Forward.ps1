@@ -126,8 +126,11 @@ $what = switch ($Kind) {
 
 Write-Host ("`n=== {0}: {1} через {2} ===`n" -f $what, $(if ($Kind -eq 'socks') { $Target } else { "${far}:${RemotePort}" }), $Target) -ForegroundColor Cyan
 
-$ssh = Get-Command ssh -ErrorAction SilentlyContinue
-if (-not $ssh) { Write-Line 'ssh на машине не найден' Yellow; Write-Host ''; exit 1 }
+$program = Split-Path -Parent $TunnelRoot
+. (Join-Path $program 'Engine\DataRoot.ps1')
+. (Join-Path $program 'Engine\OpenSshTools.ps1')
+$data = Get-AbkDataRootPath -AppRoot $program -Root $Root
+$ssh = (Resolve-AbkOpenSsh -DataRoot $data).Ssh
 
 # --- Поднимаем проброс -------------------------------------------------------
 # Без -N нельзя: с ним ssh не просит оболочку, а только держит канал. И
@@ -139,6 +142,8 @@ $sshArgs = @(
     # пароль, процесс выглядел бы живым, а проброса не было бы вовсе - ровно
     # это и случилось при первой проверке.
     '-o', 'BatchMode=yes',
+    '-o', 'StrictHostKeyChecking=yes',
+    '-o', 'UpdateHostKeys=no',
     '-o', 'ExitOnForwardFailure=yes',
     '-o', 'ServerAliveInterval=30',
     '-o', 'ServerAliveCountMax=3'
@@ -150,7 +155,7 @@ if ($Kind -eq 'socks') {
 }
 $sshArgs += $Target
 
-$proc = Start-Process $ssh.Source -ArgumentList $sshArgs -PassThru -WindowStyle Hidden
+$proc = Start-Process $ssh -ArgumentList $sshArgs -PassThru -WindowStyle Hidden
 
 # Живой процесс - ещё не поднятый проброс. Ждём, пока порт начнёт отвечать у
 # нас: сессия встаёт за секунду-другую, через прыжок дольше.

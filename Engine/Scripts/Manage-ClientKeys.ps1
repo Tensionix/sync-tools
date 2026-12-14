@@ -55,12 +55,13 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $AppRoot 'Engine\BackupEngine.psm1') -Force -DisableNameChecking
 # The module keeps what it dot-sources to itself: the same file is read here for this script.
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
+. (Join-Path $AppRoot 'Engine\KeyPair.ps1')
 
 $data = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
 $store = Join-Path $data 'Tunnel\SSH\clients'
 if (-not $SshDir) { $SshDir = Join-Path $HOME '.ssh' }
 $near = @($Lan -split '[,; ]+' | Where-Object { $_ } | ForEach-Object { $_.Trim().ToLowerInvariant() })
-$own = $ClientName -replace '_ed25519$', ''
+$own = $ClientName
 
 function Get-Caption([string]$Key) {
     switch ($Key) {
@@ -117,9 +118,10 @@ function Get-Revocable {
     <# What can be revoked: the public keys of CLIENTS and the shared key of the old scheme. #>
     $out = @()
     foreach ($half in @(Get-ChildItem -LiteralPath $store -Filter '*.pub' -ErrorAction SilentlyContinue | Sort-Object Name)) {
-        $text = ([string](Get-Content -LiteralPath $half.FullName -Raw)).Trim() -split ' '
-        if ($text.Count -lt 2) { continue }
-        $out += [pscustomobject]@{ Name = $half.BaseName; Body = $text[1]; Mine = [bool]($own -and (($half.BaseName -replace '_ed25519$', '') -eq $own)); Shared = $false }
+        $key = Read-AbkPublicKey $half.FullName
+        if (-not $key) { continue }
+        $legacy = $key.Type -eq 'ssh-ed25519' -and $half.BaseName -eq ($own + '_ed25519')
+        $out += [pscustomobject]@{ Name = $half.BaseName; Body = $key.Body; Mine = [bool]($own -and ($half.BaseName -eq $own -or $legacy)); Shared = $false }
     }
     $shared = Join-Path $data 'Tunnel\SSH\audion_machines_ed25519.pub'
     if (Test-Path -LiteralPath $shared) {
@@ -159,10 +161,10 @@ if ($Inventory) {
         'профиль' = 'profile'; 'машина' = 'machine'; 'старая схема' = 'old scheme'; 'без места' = 'no place'
         'MAIN VPS и SECOND VPS' = 'MAIN VPS and SECOND VPS'
     }
-    $mineKey = Get-AbkMachineKey -Store $store -SshDir $SshDir -Preferred $own
+    $mineKey = Get-AbkMachineKey -Store $store -SshDir $SshDir -Preferred $own -DataRoot $data
     foreach ($row in $rows) {
         $mark = ''
-        if ($mineKey -and ($row.Names -contains ($mineKey -replace '_ed25519$', '') -or $row.Names -contains $mineKey)) { $mark = ' <- this machine' }
+        if ($mineKey -and $row.Private -contains 'профиль' -and $row.Names -contains $mineKey) { $mark = ' <- this machine' }
         $purpose = $(if ($said.ContainsKey([string]$row.Purpose)) { $said[[string]$row.Purpose] } else { [string]$row.Purpose })
         $places = @($row.Places | ForEach-Object { if ($said.ContainsKey([string]$_)) { $said[[string]$_] } else { [string]$_ } })
         Write-Host ('{0,-28} {1,-24} {2}{3}' -f $row.Names[0], $purpose, ($places -join ', '), $mark)
@@ -199,7 +201,7 @@ if ($Inventory) {
     Write-Host '----- who goes where'
     foreach ($item in $plan) {
         $alive = $false
-        $lines = @(Get-AbkAuthorizedKeys -SshHost $item.SshHost -Kind $item.Kind -Reachable ([ref]$alive))
+        $lines = @(Get-AbkAuthorizedKeys -SshHost $item.SshHost -Kind $item.Kind -Reachable ([ref]$alive) -DataRoot $data)
         if (-not $alive) {
             $dead += $item.Name
             Write-Host ('  {0} - no answer' -f $item.Caption)
@@ -256,7 +258,7 @@ if ($Spread) {
     $bad = 0
     foreach ($item in $plan.Plan) {
         foreach ($key in $keys) {
-            $verdict = Add-AbkAuthorizedKey -SshHost $item.SshHost -PublicKey $key.Line -Kind $item.Kind
+            $verdict = Add-AbkAuthorizedKey -SshHost $item.SshHost -PublicKey $key.Line -Kind $item.Kind -DataRoot $data
             Write-Host ('{0,-10} {1,-22} {2}' -f $item.Caption, $key.Name, $words[[string]$verdict])
             if ($verdict -eq 'failed') { $bad++ }
             # A machine that is silent is silent for every key: no use waiting for each.
@@ -281,13 +283,13 @@ if ($Revoke) {
     $bad = 0
     foreach ($item in $plan.Plan) {
         $alive = $false
-        $rows = @(Get-AbkAuthorizedKeys -SshHost $item.SshHost -Kind $item.Kind -Reachable ([ref]$alive))
+        $rows = @(Get-AbkAuthorizedKeys -SshHost $item.SshHost -Kind $item.Kind -Reachable ([ref]$alive) -DataRoot $data)
         if (-not $alive) { Write-Host ('{0,-10} no answer' -f $item.Caption); continue }
         $here = @($rows | Where-Object { $_.Body -eq $pick.Body })
         if (-not $here.Count) { Write-Host ('{0,-10} this key is not there' -f $item.Caption); continue }
         # The last key of a machine is its only door: it stays.
         if ($rows.Count -le $here.Count) { Write-Host ('{0,-10} skipped: it is the last key, the machine would be left without access' -f $item.Caption); continue }
-        $verdict = Remove-AbkAuthorizedKey -SshHost $item.SshHost -KeyBody $pick.Body -Kind $item.Kind
+        $verdict = Remove-AbkAuthorizedKey -SshHost $item.SshHost -KeyBody $pick.Body -Kind $item.Kind -DataRoot $data
         $word = switch ($verdict) {
             'removed'     { 'revoked, keys left: {0}' -f ($rows.Count - $here.Count) }
             'missing'     { 'this key is not there' }

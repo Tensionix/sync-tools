@@ -148,14 +148,19 @@ try {
     $clients = Join-Path $standData 'Tunnel\SSH\clients'
     New-Item -ItemType Directory -Path $clients -Force | Out-Null
     New-Item -ItemType Directory -Path $standSsh -Force | Out-Null
-    # Две машины в CLIENTS. Содержимое файлов сценарий не читает - только имена.
-    [System.IO.File]::WriteAllText((Join-Path $clients 'stand-box_ed25519.pub'), 'synthetic public half of stand-box')
-    [System.IO.File]::WriteAllText((Join-Path $clients 'other-box_ed25519.pub'), 'synthetic public half of other-box')
+    # Старый профиль содержит только закрытую половину, открытая лежит в CLIENTS.
+    . (Join-Path $AppRoot 'Engine\SshKeyStorage.ps1')
+    $seed = Join-Path $stand 'synthetic pair'
+    if (-not (New-AbkKeyPair -Path $seed -Comment fixture).Ok) { throw 'Cannot generate the synthetic setup key' }
+    Copy-Item -LiteralPath ($seed + '.pub') -Destination (Join-Path $clients 'stand-box.pub')
+    [System.IO.File]::WriteAllText((Join-Path $clients 'other-box_ed25519.pub'), 'ssh-ed25519 YWJj fixture')
 
     $none = Get-Setup -Data $standData -Ssh $standSsh
     Test-Step -Title 'без закрытой половины в профиле точки ключей серые' -Ok ($none -and -not $none.newKey -and -not $none.keys)
 
-    [System.IO.File]::WriteAllText((Join-Path $standSsh 'stand-box_ed25519'), 'synthetic private half')
+    $local = Join-Path $standSsh 'stand-box_ed25519'
+    Copy-Item -LiteralPath $seed -Destination $local
+    if (-not (Protect-AbkSshPrivateKey $local)) { throw 'Cannot protect the synthetic setup key' }
     $found = Get-Setup -Data $standData -Ssh $standSsh
     Test-Step -Title 'ключ машины узнан без запомненного имени' -Ok ($found -and $found.newKey -and $found.keys)
 
@@ -165,6 +170,7 @@ try {
     # Имя запомнено, а ключа под ним в профиле нет: решает пара, а не память окна.
     $stale = Get-Setup -Data $standData -Ssh $standSsh -Name 'gone-box'
     Test-Step -Title 'устаревшее имя ключ машины не прячет' -Ok ($stale -and $stale.newKey -and $stale.keys)
+    Test-Step -Title 'проверка старой пары не пишет публичную половину в профиль' -Ok (-not (Test-Path -LiteralPath ($local + '.pub')))
 } finally {
     Remove-Item -LiteralPath $stand -Recurse -Force -ErrorAction SilentlyContinue
 }

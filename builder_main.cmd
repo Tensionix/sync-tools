@@ -364,8 +364,7 @@ if "%DIRECT%"=="1" exit /b 0
 goto MAIN
 
 :OPEN_LOGS
-if not exist "%BASE_DIR%\logs" mkdir "%BASE_DIR%\logs" >nul 2>nul
-start "" explorer "%BASE_DIR%\logs"
+"%BASE_DIR%\App\AudionPs.exe" -NoProfile -ExecutionPolicy Bypass -Command ". '.\Engine\DataRoot.ps1'; $root=Get-AbkDataRootPath -AppRoot $PWD.Path; $logs=Join-Path $root 'logs'; if (Test-Path -LiteralPath $logs -PathType Container) { Invoke-Item -LiteralPath $logs } else { Write-Host 'No logs in DATA yet.' }"
 if "%DIRECT%"=="1" exit /b 0
 goto MAIN
 

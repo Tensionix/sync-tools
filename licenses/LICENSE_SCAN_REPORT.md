@@ -1,12 +1,12 @@
 # Audion Build Licenses Scan Report
 
 - Project: **Audion Sync Tools** (`audion-sync-tools`)
-- Run: `20261204T033553Z_audion-sync-tools_c882f21d`
+- Run: `20261214T025321Z_audion-sync-tools_60c20cf9`
 - Scan root (from the project root): `.`
 - Output (from the project root): `licenses`
 - Status: **PASS**
-- Components: 96
-- Bundled: 96
+- Components: 98
+- Bundled: 98
 - Optional runtime: 0
 
 ## Issues
@@ -72,7 +72,7 @@ No issues detected.
 | Microsoft.WSMan.Runtime | `UNCHANGED` | 7.6.6 | 7.6.6 |
 | Newtonsoft.Json | `UNCHANGED` | 13.0.4 | 13.0.4 |
 | PeaZip | `UNCHANGED` | present-in-release | present-in-release |
-| rclone | `UNCHANGED` | 1.76.0 | 1.76.0 |
+| rclone | `UNCHANGED` | 1.76.1 | 1.76.1 |
 | runtime.native.System.Data.SqlClient.sni | `UNCHANGED` | 4.4.0 | 4.4.0 |
 | runtime.win-x64.runtime.native.System.Data.SqlClient.sni | `UNCHANGED` | 4.4.0 | 4.4.0 |
 | Simple Icons | `UNCHANGED` | 16.32.0 | 16.32.0 |

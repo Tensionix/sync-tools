@@ -228,7 +228,10 @@ public sealed class JobRunner
             WorkingDirectory = Paths.Root,
         };
         foreach (var arg in job.Args) info.ArgumentList.Add(arg);
-        foreach (var (name, value) in job.Env) info.Environment[name] = value;
+        if (job.Env.ContainsKey("AWS_SHARED_CREDENTIALS_FILE"))
+            Rclone.SetEnvironment(info, job.Env);
+        else
+            foreach (var (name, value) in job.Env) info.Environment[name] = value;
 
         Process process;
         try

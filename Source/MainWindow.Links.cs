@@ -22,10 +22,10 @@ public partial class MainWindow
 
     static readonly Dictionary<string, ShareSite> ShareSites = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["audion-share"] = new("https://share.audion.dev", Manifest: true, Portal: false, Note: ""),
-        ["audion-media"] = new("https://media.audion.dev", Manifest: true, Portal: false, Note: ""),
-        ["audion-releases"] = new("https://dl.audion.dev", Manifest: false, Portal: false, Note: ""),
-        ["audion-vault"] = new("https://vault.audion.dev", Manifest: false, Portal: true, Note: "за Access: откроется только вам"),
+        ["share"] = new("https://share.audion.dev", Manifest: true, Portal: false, Note: ""),
+        ["media"] = new("https://media.audion.dev", Manifest: true, Portal: false, Note: ""),
+        ["releases"] = new("https://dl.audion.dev", Manifest: false, Portal: false, Note: ""),
+        ["vault"] = new("https://vault.audion.dev", Manifest: false, Portal: true, Note: "за Access: откроется только вам"),
     };
 
     static string ShareUrl(ShareSite site, string path, bool folder)
@@ -45,7 +45,7 @@ public partial class MainWindow
         var place = Place.Of(panel);
         var remote = Sources.Get(panel.SourceKey).Remote;
         var bucket = Regex.Match(remote, "^r2:([^/]+)") is { Success: true } hit ? hit.Groups[1].Value : "";
-        if (!ShareSites.TryGetValue(bucket, out var site))
+        if (bucket.Length == 0 || !ShareSites.TryGetValue(panel.SourceKey, out var site))
         {
             SetStatus(Lang.T("у этого R2 bucket нет адреса для публичных ссылок"));
             return;

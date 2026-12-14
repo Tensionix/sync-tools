@@ -95,7 +95,15 @@ try {
     $choose=@($import.EndBlock.Statements | Where-Object {$_ -is [Management.Automation.Language.SwitchStatementAst] -and $_.Condition.Extent.Text -eq '$Source'})[0]
     $branch=@($import.EndBlock.Statements | Where-Object {$_ -is [Management.Automation.Language.IfStatementAst] -and $_.Extent.Text.StartsWith('if (-not (Test-Path -LiteralPath $KeySource))')})[0]
     if (-not $choose -or -not $branch) { throw 'Import blocks changed' }
+    . (Join-Path $SourceRoot 'Engine\KeyPair.ps1')
     function Protect-KeyFile { param($Path) }
+    function Copy-AbkVerifiedKeyPair {
+        param($Private,$Public,$ToPrivate,$ToPublic,$Keygen,[switch]$Check,[switch]$Force)
+        New-Item -ItemType Directory -Path (Split-Path -Parent $ToPrivate) -Force | Out-Null
+        Copy-Item -LiteralPath $Private -Destination $ToPrivate
+        Copy-Item -LiteralPath $Public -Destination $ToPublic
+        'placed'
+    }
     function icacls { 'synthetic ACL'; $global:LASTEXITCODE=0 }
     foreach ($case in @('clients-short','clients-suffix','servers-rsa','flat','export','partial-export')) {
         $dir=Join-Path $stand $case

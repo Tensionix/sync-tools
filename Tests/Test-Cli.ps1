@@ -236,7 +236,8 @@ Test-Step -Title 'наборы масок и пары BISYNC лежат в па�
 # --- обратная сторона: до чего из окна не дотянуться ---------------------------
 # Консольные двери, которым кнопка не нужна: терминал и файлы открываются
 # кнопками машин, а рабочий стол ноутбука - только руками: снаружи к ноутбуку не ходят.
-$byHand = @('connect-base.cmd', 'connect-base-lan.cmd', 'connect-laptop.cmd', 'connect-laptop-lan.cmd',
+# agent.cmd dispatches existing operations for chat clients, without starting the window.
+$byHand = @('agent.cmd', 'connect-base.cmd', 'connect-base-lan.cmd', 'connect-laptop.cmd', 'connect-laptop-lan.cmd',
     'files-base.cmd', 'files-home.cmd', 'files-laptop.cmd', 'files-router.cmd', 'desktop-laptop.cmd')
 # Окно и консоль зовут одни сценарии. Повторный запуск SSH/SFTP минует шаги RESTORE.
 $restoreWrapper = Get-ScriptOf (Join-Path $AppRoot 'Tunnel\RemoteDesktop\restore-machine.cmd')

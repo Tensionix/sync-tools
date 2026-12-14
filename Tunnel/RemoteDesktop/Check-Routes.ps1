@@ -17,7 +17,7 @@
         MAIN VPS и SECOND VPS  туннели до дома, маршруты, видят ли они BASE
         скорость      с ключом -Speed: сколько тянет живой маршрут
 
-    Отчёт кладётся в logs\routes-<дата>-<время>.log рядом с программой и
+    Отчёт кладётся в logs\routes-<дата>-<время>.log в папке данных и
     печатается на экран.
 
 .PARAMETER Speed
@@ -52,6 +52,9 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # SECOND VPS: адрес и имена хостов из targets.json.
 . (Join-Path $AppRoot 'Engine\Targets.ps1')
 $DataRoot = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
+. (Join-Path $AppRoot 'Engine\OpenSshTools.ps1')
+$selectedSsh = Resolve-AbkOpenSsh -DataRoot $DataRoot
+$ssh = $selectedSsh.Ssh
 $SecondVps = Get-AbkSecondVps -AppRoot $AppRoot -DataRoot $DataRoot
 # The names of MAIN VPS are the household's: targets.json, or the routes of this machine's ~\.ssh\config.
 $MainVps = Get-AbkMainVps -AppRoot $AppRoot -DataRoot $DataRoot
@@ -63,7 +66,7 @@ try {
     $BaseLan = [string]$known.base.lan
     $RouterLan = [string]$known.'router-base'.lan
 } catch { }
-$logDir = Join-Path $AppRoot 'logs'
+$logDir = Join-Path $DataRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $report = Join-Path $logDir ('routes-{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 
@@ -122,7 +125,7 @@ Say ''
 Say 'ssh (доходит ли до приветствия):' Cyan
 foreach ($host_ in $SecondVps.SshHost, 'audion-vps-direct', 'audion-vps') {
     $step = Measure-Step {
-        $answer = & ssh -o ConnectTimeout=15 -o BatchMode=yes $host_ 'echo ok' 2>&1
+        $answer = & $ssh -o ConnectTimeout=15 -o BatchMode=yes $host_ 'echo ok' 2>&1
         return ($answer -join ' ') -match 'ok'
     }
     $note = $(if ($step.Ok) { 'вошёл' } else { 'нет' })
@@ -272,7 +275,7 @@ foreach ($server in @(
     @{ Host = $SecondVps.SshHostCf; Text = 'SECOND VPS, через MAIN VPS' }
 )) {
     if (-not $BaseLan) { Say '  адреса BASE в targets.json нет - спрашивать MAIN VPS и SECOND VPS не о чем' Yellow; break }
-    $answer = & ssh -o ConnectTimeout=20 -o BatchMode=yes $server.Host `
+    $answer = & $ssh -o ConnectTimeout=20 -o BatchMode=yes $server.Host `
         ('ping -c1 -W3 {0} >/dev/null 2>&1 && echo "дом виден" || echo "дом молчит"' -f $BaseLan) 2>&1
     $text = ($answer | Where-Object { $_ -match 'дом' } | Select-Object -Last 1)
     if (-not $text) { $text = 'не отозвался' }

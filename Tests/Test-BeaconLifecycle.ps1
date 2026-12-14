@@ -26,7 +26,9 @@ try {
     foreach ($dir in @((Join-Path $app 'Engine'),(Join-Path $app 'Tunnel\RemoteDesktop'),(Join-Path $data 'Tunnel\SSH\beacon'))) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    Copy-Item -LiteralPath (Join-Path $AppRoot 'Engine\BeaconLifecycle.ps1') -Destination (Join-Path $app 'Engine')
+    foreach ($file in 'BeaconLifecycle.ps1','OpenSshTools.ps1') {
+        Copy-Item -LiteralPath (Join-Path $AppRoot ('Engine\' + $file)) -Destination (Join-Path $app 'Engine')
+    }
     $keydir=Join-Path $data 'Tunnel\SSH\beacon'
     $key=Join-Path $keydir 'fixture.key'; $conf=Join-Path $keydir 'fixture.config'
     Put $key 'not a real private key'; Put $conf 'not a real SSH config'
@@ -210,7 +212,7 @@ Start-Sleep -Seconds 90
         $productionTrace=Read-AbkBeaconSshLog -Path $control.Handle.TraceLog
         $sshPidMatch=[regex]::Match($productionTrace,'ssh.started childPID=(\d+)')
         Check 'production -Hold starts SSH with full tunnel arguments and local proxy' ($sshPidMatch.Success -and -not $control.Handle.Process.HasExited)
-        $productionLog=Join-Path $app ('logs\ssh-beacon-' + $name + '-ssh.log')
+        $productionLog=Join-Path $data ('logs\ssh-beacon-' + $name + '-ssh.log')
         $until=(Get-Date).AddSeconds(5)
         do {
             $productionText=Read-AbkBeaconSshLog -Path $productionLog

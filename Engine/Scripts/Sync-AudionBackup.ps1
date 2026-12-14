@@ -5,7 +5,8 @@ param(
     [string[]]$Only = @(),
     [switch]$WhatIf,
     [switch]$NoPause,
-    [string]$Snapshot = ''
+    [string]$Snapshot = '',
+    [switch]$RequireHybridKex
 )
 $ErrorActionPreference = 'Stop'
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -14,6 +15,9 @@ if (-not $Root) {
     $Root = Get-AbkDataRootPath -AppRoot $AppRoot
 }
 Import-Module (Join-Path $AppRoot 'Engine\BackupRclone.psm1') -Force -DisableNameChecking
+. (Join-Path $AppRoot 'Engine\OpenSshTools.ps1')
+$ssh = Resolve-AbkOpenSsh -DataRoot $Root -RequireHybridKex:$RequireHybridKex
+Write-Host ('SSH client: {0} ({1})' -f $ssh.Version, $ssh.Ssh)
 if (-not $WhatIf) {
     . (Join-Path $AppRoot 'Engine\StorageLayout.ps1')
     [void](Move-AbkRuntimeStorage -AppRoot $AppRoot -DataRoot $Root)
@@ -41,10 +45,9 @@ if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) {
     throw 'Git is required for verified SYNC ALL: install Git for Windows, for example winget install Git.Git.'
 }
 $rclone = Find-AbkRclone -AppRoot $AppRoot
-$nativeSsh = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-if (-not (Test-Path -LiteralPath $nativeSsh)) { throw 'Windows OpenSSH is required.' }
 $arguments = @((Join-Path $AppRoot 'Engine\library_sync.py'), '--app', $AppRoot, '--root', $Root,
-    '--rclone', $rclone, '--ssh', $nativeSsh)
+    '--rclone', $rclone, '--ssh', $ssh.Ssh)
+if ($RequireHybridKex) { $arguments += @('--hybrid-kex', ($ssh.HybridKex -join ',')) }
 if ($Only.Count) { $arguments += @('--only', ($Only -join ',')) }
 if ($WhatIf) { $arguments += '--what-if' }
 if ($Snapshot) { $arguments += @('--snapshot', $Snapshot) }

@@ -74,7 +74,10 @@ if (-not $own.Count) { Out-State }
 
 if ($saved.PSObject.Properties['SshLog']) {
     # A running ssh can still be in the handshake. OpenSSH's own acknowledgment proves the server accepted the forward.
-    $expectedLog = Join-Path $AppRoot ('logs\ssh-beacon-' + $name + '-ssh.log')
+    $expectedLog = Join-Path $data ('logs\ssh-beacon-' + $name + '-ssh.log')
+    # A worker started before moving logs may still be alive until the next restart.
+    $previousLog = Join-Path $AppRoot ('logs\ssh-beacon-' + $name + '-ssh.log')
+    if ($saved.SshLog -eq $previousLog) { $expectedLog = $previousLog }
     $info.starting = $true
     if ($saved.SshLog -eq $expectedLog -and (Test-Path -LiteralPath $expectedLog)) {
         $detail = Read-AbkBeaconSshLog -Path $expectedLog -Head

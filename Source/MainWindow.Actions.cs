@@ -201,6 +201,9 @@ public partial class MainWindow
     async void StackBackup(bool publish)
     {
         using var pending = Pending();
+        if (!NeedData()) return;
+        var target = Sources.PrivateTarget;
+        if (target.Length == 0) { Journal.Add("PRIVATE BACKUP: DATA/config/agent.json → aliases.backup"); return; }
         if (_settings.ArchiveRoot.Length == 0) { Journal.Add(Lang.T("[окно] корень RELEASE не выбран — нажмите RELEASE")); return; }
         // The plan changes nothing and needs no question. The upload goes into a bucket and pushes old snapshots out of it - that is confirmed.
         if (publish)
@@ -208,14 +211,14 @@ public partial class MainWindow
             var go = await Dialog.Ask(this, "Отправить снимок в R2 bucket?", new[]
             {
                 Lang.F("ОТКУДА: {0}", _settings.ArchiveRoot),
-                "КУДА  : r2:audion-backup/Projects",
+                Lang.F("КУДА  : {0}", target),
                 "",
                 "Уйдут приватные архивы Build-стека. Старые снимки в R2 bucket вытесняются по очереди.",
                 "Посмотреть, что войдёт, не отправляя, — кнопка DRY RUN.",
             }, "ОТПРАВИТЬ", Tone.Warn);
             if (go is null) { Journal.Add(Lang.T("[окно] отменено")); return; }
         }
-        var args = new List<string> { "-ArchiveRoot", _settings.ArchiveRoot, "-NoPause" };
+        var args = new List<string> { "-ArchiveRoot", _settings.ArchiveRoot, "-Root", DataRoot.Path_, "-Remote", target, "-NoPause" };
         if (publish) args.Add("-Publish");
         RunScript(publish ? "PRIVATE BACKUP" : "DRY RUN: PRIVATE BACKUP", Path.Combine("Engine", "Scripts", "Backup-AudionArchives.ps1"), args.ToArray());
     }
