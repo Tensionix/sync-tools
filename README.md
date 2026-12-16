@@ -8,15 +8,15 @@
   <a href="https://github.com/Tensionix/sync-tools/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Tensionix/sync-tools?style=flat-square&color=5fd08a&logo=apache&logoColor=white&cacheSeconds=3600"></a>
 </p>
 
-**Version 3.0.0** · 2026-12-16 · 209.6 MB
+**Version 3.0.0** · 2026-12-16 · 138.9 MB
 
-- [Direct download](https://dl.audion.dev/sync-tools/3.0.0/Audion_Sync_Tools_v3.0.0_Full.zip) — unmetered, no rate limits
+- [Direct download](https://dl.audion.dev/sync-tools/3.0.0/Audion_Sync_Tools_v3.0.0.zip) — unmetered, no rate limits
 - [Project page](https://audion.dev/downloads/sync-tools) — every version and how to install
 - [GitHub release](https://github.com/Tensionix/sync-tools/releases/tag/v3.0.0)
 
 <p align="center"><img src="Docs/screenshot.png" alt="The program window" width="560"></p>
 
-`SHA-256: 19a86256144366666e60af910bb2c5d76201f7528f99509b082c97314916e12f`
+`SHA-256: fe7457301000fce0f7ab6cda326536fc74be57e1c30552262c899cb29639feab`
 
 ---
 
