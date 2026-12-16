@@ -79,6 +79,8 @@ public partial class MainWindow
             }
             SayClouds(Lang.F("[облака] в рабочем конфиге: {0}", clouds.Count > 0 ? string.Join(", ", clouds.Select(cloud => $"{cloud.Name} ({cloud.Type})")) : Lang.T("ни одного")));
         }
+        LeftPanel.CheckLocation();
+        RightPanel.CheckLocation();
         if (_section == "clouds" && !_settingsOpen) SetSection(_section, openPanels: false);
     }
 
@@ -197,26 +199,31 @@ public partial class MainWindow
             Journal.Add(Lang.T(CloudSendNeedsBoth));
             return;
         }
+        if (!Ready(LeftPanel, RightPanel)) return;
+        var origin = Place.Of(LeftPanel);
+        var destination = Place.Of(RightPanel);
         // Both addresses as they are now: what the question names is what goes.
         string source = from.Remote + LeftPanel.Path.Replace('\\', '/').TrimStart('/'), target = to.Remote + RightPanel.Path.Replace('\\', '/').TrimStart('/');
         string sourceLabel = $"{Lang.T(from.Label)} : {(LeftPanel.Path.Length > 0 ? LeftPanel.Path : "/")}", targetLabel = $"{Lang.T(to.Label)} : {(RightPanel.Path.Length > 0 ? RightPanel.Path : "/")}";
         if (PathGuard.RemoteProblem(source, target, Array.Empty<(string, bool)>(), mirror: false) is { } problem) { Say(problem); return; }
 
-        SetStatus("считаю, что поедет…");
-        var plan = await MeasureCopy(source, target, Array.Empty<string>(), Array.Empty<string>());
-        SetStatus("");
-        string badge = plan is null ? Lang.T("СКОЛЬКО ПОЕДЕТ · сосчитать не успел")
-            : plan.Value.Files == 0 ? Lang.T("ПРИЁМНИК УЖЕ СВЕЖИЙ · копировать нечего")
-            : Lang.F("БУДЕТ СКОПИРОВАНО: {0} файл. · {1}", plan.Value.Files, Format.Size(plan.Value.Bytes));
-        var go = await Dialog.Ask(this, CloudSendHead, new[]
+        var plan = new TransferPlan(source, target, [], ["copy", source, target]);
+        if (!await Review(plan, origin, destination)) return;
+        var lines = new List<string>
         {
             Lang.T("ИСТОЧНИК: ") + sourceLabel,
             Lang.T("ПРИЁМНИК: ") + targetLabel,
-            "",
-            CloudSendNote1,
-            CloudSendNote2,
-        }, CloudSendOk, Tone.Run, badge: badge);
+        };
+        lines.AddRange(plan.Details);
+        lines.Add(CloudSendNote1);
+        lines.Add(CloudSendNote2);
+        var go = await Dialog.Ask(this, CloudSendHead, lines,
+            plan.Conflicts ? "COPY С ЗАМЕНОЙ" : CloudSendOk, plan.Conflicts ? Tone.Warn : Tone.Run,
+            badge: plan.Summary, cautious: plan.Conflicts, planRows: plan.Rows);
         if (go is null) { Journal.Add(Lang.T("[окно] отменено")); return; }
-        Engine("Send-ViaServer.ps1", CloudSendTitle, "-From", source, "-To", target);
+        if (!StillCurrent(origin, destination)) return;
+        if (Scripts.Job(CloudSendTitle, Path.Combine("Engine", "Scripts", "Send-ViaServer.ps1"),
+            new[] { "-From", source, "-To", target }, refresh: true) is { } job)
+            _jobs.EnqueuePlan(GuardPlaces(plan.Protect(job), origin, destination));
     }
 }

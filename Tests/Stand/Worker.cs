@@ -89,7 +89,7 @@ if (Path.GetFileName(self).Equals("AudionPs.exe", StringComparison.OrdinalIgnore
         Thread.Sleep(500);
         if (!WriteRecoveryResult(report, new
         {
-            Stage = restore ? "probe" : null, SshdSkipped = false, Issue = "",
+            Stage = restore ? "probe" : null, SshdSkipped = restore && args.Contains("user"), Issue = "",
             Routes = new[] { new { Route = "stand-a", SSH = "OK", SFTP = restore ? "FAILED" : "OK" } },
         })) return 93;
         File.WriteAllText(report + ".done.tmp", code.ToString());
@@ -111,6 +111,30 @@ if (Path.GetFileName(self).Equals("AudionPs.exe", StringComparison.OrdinalIgnore
         {
             ready = true, session = Path.Combine(data, "session.conf"), password = "fixture-password",
             clouds = new[] { new { name = ofA ? "alpha" : "beta", type = "drive" } }, shadowed = Array.Empty<string>(),
+        }));
+    }
+    else if (command.Contains("Backup-AudionArchives.ps1") && command.Contains("-ShowPlanId"))
+    {
+        Console.WriteLine("Files        : 2 (1 MB)");
+        Console.WriteLine("May remove   : 2000-01-01 (after verification and project coverage checks)");
+        Console.WriteLine("Plan ID      : " + new string('A', 64));
+    }
+    else if (command.Contains("Base-Gate.ps1"))
+    {
+        string mode = command.Contains("Refresh") ? File.ReadAllText(Path.Combine(stand,"gate-mode")) : "list";
+        if (mode == "offline") Console.WriteLine("""{"ok":false,"error":"router"}""");
+        else if (mode == "list")
+            Console.WriteLine("""{"ok":true,"configured":true,"devices":[{"id":"lab","name":"LAB-PC","state":"Active","age":null}]}""");
+        else Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true, configured = true, unknownCount = 1,
+            isolationVerifiedAt = "2026-01-15T12:00:00Z",
+            checkedAt = DateTimeOffset.UtcNow.AddSeconds(mode == "old" ? -240 : 0),
+            devices = new object[] {
+                new { id="lab", name="LAB-PC", registered="Active", state="Active", observed="Present", age=25 },
+                new { id="past", name="OLD-PC", registered="Revoked", state="Mismatch", observed="Unexpected", age=(int?)null },
+                new { id="new", name="NEW-PC", registered="Pending", state="Pending", observed="Absent", age=(int?)null }
+            }
         }));
     }
     else if (command.Contains("Get-StateSummary.ps1"))
@@ -157,25 +181,83 @@ if (args.Contains("--dry-run") && File.Exists(Path.Combine(stand, "slow-plan")))
     File.WriteAllText(Path.Combine(stand, "plan-started"), "the count began");
     Thread.Sleep(4000);
 }
+if (args.Contains("--dry-run") && args.Contains("--use-json-log"))
+{
+    var plan = Path.Combine(stand, "plan-log");
+    Console.Error.WriteLine(File.Exists(plan) ? File.ReadAllText(plan) : JsonSerializer.Serialize(new { level = "info", msg = "stand preview" }));
+    return 0;
+}
+if (args.Contains("check") && args.Contains("--download") && args.Contains("--combined"))
+{
+    var canned = Path.Combine(stand, "diff-check.txt");
+    if (!File.Exists(canned)) return 3;
+    Console.Write(File.ReadAllText(canned));
+    return 1;
+}
 if (args.Contains("lsjson"))
 {
     // A listing the window asks for before it acts (F2 reads the folder a new name goes into). A folder
     // of this machine is read for real - the stand keeps its probes in folders of its own; any other
     // place answers what the probe laid down in "lsjson-answer.json", or nothing. "lsjson-fail" - no answer.
     if (File.Exists(Path.Combine(stand, "lsjson-fail"))) { Console.Error.WriteLine("ERROR : the stand was told to fail this listing"); return 1; }
-    var target = args[Array.IndexOf(args, "lsjson") + 1];
+    if (args.Any(a => a.EndsWith("/stand-drive-missing", StringComparison.Ordinal)))
+    {
+        Console.Error.WriteLine("ERROR : The system cannot find the drive specified");
+        return 3;
+    }
+    if (args.Any(a => a.EndsWith("/stand-folder-missing", StringComparison.Ordinal)))
+    {
+        Console.Error.WriteLine("ERROR : directory not found");
+        return 3;
+    }
+    if (args.Any(a => a.EndsWith("/stand-slow", StringComparison.Ordinal)))
+    {
+        File.WriteAllText(Path.Combine(stand, "slow-list-started"), "on");
+        Thread.Sleep(650);
+    }
+    if (args.Contains("--stat"))
+    {
+        var marker = Path.Combine(stand, "remote-volume");
+        if (args.Any(a => a.EndsWith(":/S:/", StringComparison.Ordinal)) && File.Exists(marker))
+        {
+            var id = File.ReadAllText(marker);
+            if (id == "offline") return 3;
+            Console.WriteLine(JsonSerializer.Serialize(new { IsDir = true, ID = id }));
+        }
+        else Console.WriteLine(JsonSerializer.Serialize(new { IsDir = true }));
+        return 0;
+    }
+    bool walk = args.Contains("--files-only") && args.Contains("-R");
+    if (walk && File.Exists(Path.Combine(stand, "flat-wait")))
+    {
+        var info = new ProcessStartInfo(self) { UseShellExecute = false, CreateNoWindow = true };
+        info.ArgumentList.Add("--hold");
+        using var child = Process.Start(info)!;
+        Record("flat-pids", Environment.ProcessId + " " + child.Id);
+        Console.WriteLine("[");
+        for (int n = 0; n < 800; n++)
+            Console.WriteLine(JsonSerializer.Serialize(new { Path = $"late/{n}.txt", Size = 1 }) + ",");
+        Console.Out.Flush();
+        Thread.Sleep(15000);
+        Console.WriteLine("""{"Path":"late/end.txt","Size":2}]""");
+        return 0;
+    }
+    var target = walk ? args[^1] : args[Array.IndexOf(args, "lsjson") + 1];
     if (target.Length > 2 && char.IsLetter(target[0]) && target[1] == ':' && target[2] is '\\' or '/')
     {
         if (!Directory.Exists(target)) { Console.Error.WriteLine("ERROR : error listing: directory not found"); return 3; }
-        Console.WriteLine(JsonSerializer.Serialize(new DirectoryInfo(target).EnumerateFileSystemInfos().Select(entry => new
+        Console.WriteLine(JsonSerializer.Serialize(new DirectoryInfo(target).EnumerateFileSystemInfos("*", args.Contains("-R") ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).Where(entry => !walk || entry is FileInfo).Select(entry => new
         {
-            Name = entry.Name, IsDir = entry is DirectoryInfo, Size = entry is FileInfo file ? file.Length : -1, ModTime = entry.LastWriteTimeUtc.ToString("o"),
+            Path = Path.GetRelativePath(target, entry.FullName).Replace('\\', '/'), Name = entry.Name, IsDir = entry is DirectoryInfo, Size = entry is FileInfo file ? file.Length : -1, ModTime = entry.LastWriteTimeUtc.ToString("o"),
         })));
     }
     else
     {
         var canned = Path.Combine(stand, "lsjson-answer.json");
-        Console.WriteLine(File.Exists(canned) ? File.ReadAllText(canned) : "[]");
+        var answer = File.Exists(canned) ? File.ReadAllText(canned) : "[]";
+        Console.WriteLine(answer);
+        if (target.EndsWith("/S:/A", StringComparison.Ordinal) && answer.Contains("late.txt"))
+            File.WriteAllText(Path.Combine(stand, "first-a-sent"), "on");
     }
 }
 else if (args.Contains("about")) Console.WriteLine("{\"free\":100,\"total\":1000}");
@@ -194,7 +276,7 @@ else if (args.Contains("cat"))
 }
 // What rclone says of a remote that has both an ssh program and a host: a warning of the config, or the
 // very thing BISYNC from afar asks for.
-if (File.Exists(Path.Combine(stand, "say-ssh-over-host"))) Console.Error.WriteLine("2026/10/08 00:00:00 NOTICE: sftp: --sftp-ssh is in use - ignoring user/host/port from config");
+if (!args.Contains("--use-json-log") && File.Exists(Path.Combine(stand, "say-ssh-over-host"))) Console.Error.WriteLine("2026/10/08 00:00:00 NOTICE: sftp: --sftp-ssh is in use - ignoring user/host/port from config");
 if (args.Contains("moveto"))
 {
     var moved = args[Array.IndexOf(args, "moveto") + 1];

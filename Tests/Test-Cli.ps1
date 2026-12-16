@@ -368,8 +368,8 @@ Test-Step -Title 'сети туннеля правятся кнопкой, а н
     -Note 'окно пишет routes.txt, скрипт его читает'
 
 Test-Step -Title 'скрипт не держит сети в себе' `
-    -Ok ($vpn -match '\$DefaultNets' -and $vpn -notmatch '\$HomeNets = @\(''192') `
-    -Note 'жёсткий список остался только умолчанием'
+    -Ok ($vpn.Contains('Get-AbkNetworkList -DataRoot $DataRoot -Kind WG') -and !$vpn.Contains('$DefaultNets')) `
+    -Note 'сети берутся из выбранной DATA'
 
 # Питание и установка - разные кнопки. Мастер ставит и сносит туннель насовсем,
 # кнопка питания только поднимает и опускает службу. Смешивать их нельзя: снять

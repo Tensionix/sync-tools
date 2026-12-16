@@ -187,6 +187,9 @@ exit 0
     Put (Join-Path $app 'Tunnel\RemoteDesktop\Setup-SshServer.ps1') ($service.Replace('__DESTINATION__', $cleanWindows.Replace("'","''")))
     $reportPath = Join-Path $lab "result with an apostrophe ' and spaces.json"
     $reportArg = '"' + $reportPath + '"'
+    $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-SkipProbe', '-NoPause')
+    Assert ($result.Exit -ne 0 -and $result.Text.Contains('trusted-networks.txt') -and !(Test-Path -LiteralPath $profile) -and !(Test-Path -LiteralPath $cleanWindows)) 'missing SSH network list stops before profile or service changes'
+    Put (Join-Path $cleanData 'Tunnel\RemoteDesktop\config\trusted-networks.txt') '192.0.2.0/24'
     $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-Check', '-NoPause', '-ResultPath', $reportArg)
     Assert ($result.Exit -eq 0 -and -not (Test-Path -LiteralPath $profile) -and -not (Test-Path -LiteralPath $cleanWindows) -and -not (Test-Path -LiteralPath $reportPath)) 'RESTORE Check leaves clean Windows and the report path untouched'
     $result = Run-Child $restoreFile @('-Root', ('"' + $cleanData + '"'), '-SkipProbe', '-NoPause')
@@ -266,6 +269,25 @@ function Invoke-AbkHostScanBatch {
 
     Put (Join-Path $app 'Engine\SshHosts.ps1') $network
     $serviceMarker = Join-Path $cleanWindows 'service-started'
+    Put $serviceMarker 'unchanged by user restore'
+    foreach ($flag in @('-Mirror', '-RestoreConfig')) {
+        $result = Run-Child $restoreFile ($reportArgs + @('-UserOnly', $flag, '-Check', '-NoPause'))
+        Assert ($result.Exit -ne 0 -and $result.Text.Contains('UserOnly cannot be combined')) "user restore rejects $flag before starting"
+    }
+    $userReport = Join-Path $lab 'user result.json'
+    $p = New-ChildProcess $consoleFile ($reportArgs[0..1] + @('-Operation','Restore','-Mode','user','-ResultPath',('"' + $userReport + '"')))
+    $p.StartInfo.RedirectStandardInput = $true
+    [void]$p.Start()
+    try {
+        $out = $p.StandardOutput.ReadToEndAsync(); $err = $p.StandardError.ReadToEndAsync()
+        $p.StandardInput.WriteLine()
+        Assert ($p.WaitForExit(45000) -and $p.ExitCode -eq 0) 'user restore completes through the SETUP terminal'
+        $report = [IO.File]::ReadAllText($userReport) | ConvertFrom-Json
+        Assert ($report.Stage -eq 'done' -and $report.SshdSkipped -and $report.Routes[0].SFTP -eq 'OK' -and [IO.File]::ReadAllText($serviceMarker) -eq 'unchanged by user restore') 'user restore skips service configuration and still probes SSH/SFTP'
+    } finally {
+        if (-not $p.HasExited) { $p.Kill(); [void]$p.WaitForExit(5000) }
+        $p.Dispose()
+    }
     Put $serviceMarker 'unchanged by the route recheck'
     $watched = @((Join-Path $profile 'config'), (Join-Path $cleanData 'config\rclone\rclone.conf'), $serviceMarker)
     $before = (Get-FileHash -LiteralPath $watched).Hash -join ','

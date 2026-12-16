@@ -68,6 +68,13 @@ try {
     Test-Step -Title 'указатель читается обратно' -Ok ($kept.DataRoot -eq $mine) `
         -Note 'config\profile.json'
 
+    $scratch = Join-Path $app '._runtime\Audion Backup Test'
+    [void][IO.Directory]::CreateDirectory($scratch)
+    $accepted = Set-AbkProfilePointer -AppRoot $app -DataRoot $scratch -Profile 'Test'
+    Test-Step -Title 'стенд не меняет сохранённый путь DATA' -Ok (!$accepted -and (Get-AbkProfilePointer -AppRoot $app).DataRoot -eq $mine)
+    $plain = Join-Path $stand 'custom'
+    Test-Step -Title 'без подходящего предка область DATA не расширяется' -Ok ((Resolve-AbkDataRoot $plain) -eq $plain)
+
     # --- папка данных рядом ---------------------------------------------------------
     New-Item -ItemType Directory -Path $mine -Force | Out-Null
     Test-Step -Title 'одна папка рядом - берётся без вопросов' `

@@ -34,6 +34,10 @@
 
     -Dll <файл>  другая сборка окна - например копия из папки аудита: те же
                  пробы показывают, что было до исправления.
+    -PanelOnly   только PANEL-01, включая перезапуск процесса на временной DATA.
+    -DiffOnly    только DIFF-01 на временных папках.
+    -FlatOnly    только PANEL-02, включая остановку дочернего процесса.
+    -GateOnly    только GATE-01 с ответами имитации роутера.
     -Keep        не удалять стенд после прогона; его путь назван в конце.
 
     Возвращает число проваленных проб; 0 - всё сходится.
@@ -42,7 +46,11 @@
 param(
     [string]$AppRoot = '',
     [string]$Dll = '',
-    [switch]$Keep
+    [switch]$Keep,
+    [switch]$PanelOnly,
+    [switch]$DiffOnly,
+    [switch]$FlatOnly,
+    [switch]$GateOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -189,7 +197,12 @@ $references
     # --- прогон ---------------------------------------------------------------------
     $env:AUDION_STAND_PS = $realPs
     try {
-        & (Join-Path $stand 'App\Harness.exe') 2>&1 | ForEach-Object { Write-Host "$_" }
+        $options = @()
+        if ($PanelOnly) { $options += '--panel-only' }
+        if ($DiffOnly) { $options += '--diff-only' }
+        if ($FlatOnly) { $options += '--flat-only' }
+        if ($GateOnly) { $options += '--gate-only' }
+        & (Join-Path $stand 'App\Harness.exe') @options 2>&1 | ForEach-Object { Write-Host "$_" }
         $failed = $LASTEXITCODE
     } finally {
         $env:AUDION_STAND_PS = $null
@@ -206,7 +219,22 @@ $references
     if ($left.Count) { Start-Sleep -Milliseconds 500 }
     if ($Keep) { Write-Host ('стенд оставлен: {0}' -f $stand) }
     elseif (Test-Path -LiteralPath $box) {
-        try { [System.IO.Directory]::Delete($box, $true) } catch { Write-Host ('стенд не удалился: {0}' -f $box) }
+        try { [System.IO.Directory]::Delete($box, $true) } catch {
+            # In a short run Windows can hold build\Harness open after the
+            # executables have exited. Retry only for the empty test directories.
+            $until = [DateTime]::UtcNow.AddSeconds(60)
+            while ((Test-Path -LiteralPath $box) -and [DateTime]::UtcNow -lt $until) {
+                $remaining = Get-ChildItem -LiteralPath $box -Recurse -Force -ErrorAction Stop
+                if ($remaining | Where-Object { !$_.PSIsContainer -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) { break }
+                Start-Sleep -Seconds 2
+                try {
+                    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($box,
+                        [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs,
+                        [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin)
+                } catch [IO.IOException] { continue } catch [ArgumentException] { continue }
+            }
+            if (Test-Path -LiteralPath $box) { Write-Host ('стенд не удалился: {0}' -f $box) }
+        }
     }
 }
 exit $failed

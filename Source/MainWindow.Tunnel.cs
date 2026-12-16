@@ -116,7 +116,7 @@ public partial class MainWindow
         : Lang.F(HandHours, seconds / 3600);
 
     /// <summary>
-    /// WG BASE-ROUTER: the tunnel to the router of BASE - raise it, raise it at every boot, look at
+    /// BASE LAN: the tunnel to the router of BASE - raise it, raise it at every boot, look at
     /// it, or take it down. Only the listed networks go through the tunnel; they are kept in
     /// Tunnel\WG\routes.txt of the data folder, a network a line.
     /// </summary>
@@ -153,7 +153,7 @@ public partial class MainWindow
             Lang.T(TunnelWhere),
             Lang.F("LOCAL: {0}", here.Count > 0 ? string.Join(", ", here) : Lang.T(NoAddress)),
             "",
-            Lang.T(TunRoutesNote),
+            Flag(state, "invalidRoutes") ? Lang.T("Ошибка в routes.txt. Исправь файл в DATA или задай сети заново.") : Lang.T(TunRoutesNote),
         }, badges,
         routes: Strings("routes"),
         choices: new[]
@@ -170,12 +170,17 @@ public partial class MainWindow
             if (Network(typed) is not { } net)
             {
                 Journal.Add(Lang.F("[туннель] сеть записана неверно: {0}", typed));
-                Journal.Add(Lang.T("[туннель] годится адрес с маской: 192.168.10.0/24 или 192.168.1.10/32"));
+                Journal.Add(Lang.T("[туннель] годится адрес с маской: 192.0.2.0/24 или 192.0.2.10/32"));
                 return;
             }
             if (!wanted.Contains(net)) wanted.Add(net);
         }
-        if (wanted.Count > 0)
+        if (answer.Choice is "up" or "boot" && wanted.Count == 0)
+        {
+            Journal.Add(Lang.T("BASE LAN требует хотя бы одну сеть в выбранной DATA."));
+            return;
+        }
+        if (answer.Choice is "up" or "boot")
         {
             try
             {
@@ -188,7 +193,7 @@ public partial class MainWindow
             catch (Exception ex) { Journal.Add(Lang.F("[окно] не записалось: {0}", ex.Message)); return; }
         }
         var args = answer.Choice switch { "check" => new[] { "-Check" }, "down" => new[] { "-Remove" }, "boot" => new[] { "-AtBoot" }, _ => Array.Empty<string>() };
-        External("setup-base-vpn.cmd", "WG BASE-ROUTER", args);
+        External("setup-base-vpn.cmd", "BASE LAN", args);
     }
 
     /// <summary>An IPv4 network as routes.txt keeps it: four numbers and a mask; an address without a mask is one machine.</summary>
@@ -200,6 +205,9 @@ public partial class MainWindow
         if (octets.Length != 4 || octets.Any(o => o.Length is 0 or > 3 || !o.All(char.IsAsciiDigit) || int.Parse(o) > 255)) return null;
         int bits = 32;
         if (parts.Length == 2 && (parts[1].Length is 0 or > 2 || !parts[1].All(char.IsAsciiDigit) || (bits = int.Parse(parts[1])) > 32)) return null;
+        if (bits == 0) return null;
+        uint address = octets.Aggregate(0u, (current, octet) => (current << 8) | uint.Parse(octet));
+        if (bits < 32 && (address & (uint.MaxValue >> bits)) != 0) return null;
         return $"{string.Join(".", octets.Select(int.Parse))}/{bits}";
     }
 
@@ -207,6 +215,6 @@ public partial class MainWindow
     void TunnelPower()
     {
         if (!NeedData()) return;
-        Engine("Switch-Tunnel.ps1", "WG BASE-ROUTER", Ctrl ? new[] { "-Force" } : Array.Empty<string>());
+        Engine("Switch-Tunnel.ps1", "BASE LAN", Ctrl ? new[] { "-Force" } : Array.Empty<string>());
     }
 }

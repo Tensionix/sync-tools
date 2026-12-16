@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using AudionSyncTools.Core;
@@ -43,14 +41,111 @@ public partial class MainWindow
     /// folder and deleted the same name in another. So the address of an operation is asked of
     /// the place taken before the question, never of the panel after it.
     /// </summary>
-    readonly record struct Place(string Key, string Path)
+    readonly record struct Place(string Key, string Path, Sources.Binding Binding, PathGuard.FolderId? Folder, Rclone.Drive? Drive)
     {
-        public static Place Of(FilePanel panel) => new(panel.SourceKey, panel.Path);
+        public static Place Of(FilePanel panel) => new(panel.SourceKey, panel.Path, Sources.Capture(panel.SourceKey)!, panel.ListedFolder, panel.ListedDrive);
 
-        /// <summary>The address of a child for rclone, by the route the machine is reached by now.</summary>
-        public string Target(string name) => Sources.RemotePath(Key, Sources.Child(Path, name));
+        /// <summary>The address of a child for rclone, by the route used for this listing.</summary>
+        public string Target(string name) => Binding.Address(Sources.Child(Path, name));
 
         public bool Machine => Sources.Get(Key).Probe.Length > 0;
+
+        // A recursive view is a snapshot of this folder on this route. Check
+        // before and after the walk without consulting a mutable panel.
+        public void ValidateRead(CancellationToken token, Rclone.Context context)
+        {
+            token.ThrowIfCancellationRequested();
+            if (Drive != null && !Drive.Matches(token, context) ||
+                !Binding.Source.IsRemote && (Folder == null || Folder != PathGuard.Identify(Path)))
+                throw new InvalidDataException(Lang.F("Не удалось подтвердить диск и папку {0}. Откройте папку заново.", Path));
+        }
+    }
+
+    // A queued operation owns its approved places. Navigating away does not
+    // change them. Rebinding the connection or replacing a folder invalidates them.
+    static Job GuardPlaces(Job job, params Place[] places)
+    {
+        var local = places.Where(p => !p.Binding.Source.IsRemote).ToArray();
+        var drives = places.Select(p => p.Drive).OfType<Rclone.Drive>().Distinct().ToArray();
+        var context = drives.Length == 0 ? null : new Rclone.Context(null);
+        string? Changed()
+        {
+            foreach (var place in places)
+            {
+                if (place.Binding.Current) continue;
+                return Lang.F("Подключение {0} или маршрут изменились. Проверьте путь и повторите операцию.", place.Key);
+            }
+            return null;
+        }
+        List<string> CheckFolders(CancellationToken cancel)
+        {
+            foreach (var place in local)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (place.Folder == null || place.Folder != PathGuard.Identify(place.Path))
+                    return new() { Lang.F("Не удалось подтвердить диск и папку {0}. Откройте папку заново.", place.Path) };
+            }
+            return new();
+        }
+        for (Job? step = job; step != null; step = step.Then)
+        {
+            step.TargetProblem = Changed;
+            if (local.Length == 0 && drives.Length == 0) continue;
+            var prior = step.Before;
+            step.Before = cancel =>
+            {
+                var issues = CheckFolders(cancel);
+                if (issues.Count > 0) return issues;
+                if (prior != null && (issues = prior(cancel)).Count > 0) return issues;
+                foreach (var drive in drives)
+                    if (!drive.Matches(cancel, context!))
+                        return new() { Lang.F("Не удалось подтвердить диск и папку {0}. Откройте папку заново.", drive.Address) };
+                return CheckFolders(cancel);
+            };
+        }
+        return job;
+    }
+
+    CancellationTokenSource? _planning;
+
+    async Task<bool> Review(TransferPlan plan, params Place[] places)
+    {
+        using var pending = Pending();
+        if (_planning != null) { Say("Проверяю план… Esc — отменить"); return false; }
+        if (!StillCurrent(places)) return false;
+        using var cancel = _planning = new CancellationTokenSource();
+        SetStatus(Lang.T("Проверяю план… Esc — отменить"));
+        try
+        {
+            await Task.Run(() => plan.Prepare(cancel.Token), cancel.Token);
+            cancel.Token.ThrowIfCancellationRequested();
+            SetStatus("");
+            return StillCurrent(places);
+        }
+        catch (OperationCanceledException) { Say("Проверка отменена. Запись не начата."); }
+        catch (InvalidDataException ex) { Say(ex.Message); }
+        catch { Say("Не удалось проверить весь план. Запись отменена."); }
+        finally { _planning = null; }
+        return false;
+    }
+
+    bool Ready(params FilePanel[] panels)
+    {
+        foreach (var panel in panels)
+        {
+            if (panel.CanUseListing) continue;
+            panel.CheckLocation();
+            Say("Сначала перечитайте папку (Ctrl+R).");
+            return false;
+        }
+        return true;
+    }
+
+    bool StillCurrent(params Place[] places)
+    {
+        if (places.All(p => p.Binding.Current)) return true;
+        Say("Источник или маршрут изменился. Повторите операцию.");
+        return false;
     }
 
     /// <summary>The top of LOCAL is the list of disks: nothing is created, copied to or deleted there.</summary>
@@ -105,6 +200,7 @@ public partial class MainWindow
     {
         using var pending = Pending();
         FilePanel from = _active, to = Other;
+        if (!Ready(from, to)) return;
         var selected = from.Selection();
         if (selected.Count == 0) { Journal.Add(Lang.T("[окно] в активной панели ничего не отмечено")); return; }
         if (AtDisks(from) || AtDisks(to)) { Journal.Add(Lang.T("[окно] обе панели должны стоять в папке, а не на списке дисков")); return; }
@@ -114,12 +210,11 @@ public partial class MainWindow
         Place source = Place.Of(from), target = Place.Of(to);
         string fromLine = Lang.F("ОТКУДА: {0} : {1}", Label(from), from.Path.Length > 0 ? from.Path : "/");
         string toLine = Lang.F("КУДА  : {0} : {1}", Label(to), to.Path.Length > 0 ? to.Path : "/");
-        // rclone overwrites equal names in the target without a word: better said before than heard after.
-        var taken = new HashSet<string>(selected.Select(r => r.Name), StringComparer.OrdinalIgnoreCase);
-        var existing = to.Rows.Where(r => taken.Contains(r.Name)).Select(r => r.Name).ToList();
         // A folder into its own subfolder: rclone does not refuse such a copy and does not stop either.
         if (await Overlap(source, target, selected.Select(r => (r.Name, r.IsDir)).ToList(), mirror: false) is { } problem) { Say(problem); return; }
 
+        var plan = new TransferPlan(source.Binding.Address(source.Path), target.Binding.Address(target.Path), selected);
+        if (!await Review(plan, source, target)) return;
         var names = selected.Take(6).Select(r => r.IsDir ? $"[{r.Name}]" : r.Name).ToList();
         if (selected.Count > names.Count) names.Add(Lang.F("… и ещё {0}", selected.Count - names.Count));
 
@@ -136,16 +231,14 @@ public partial class MainWindow
             lines.Add("");
             lines.Add(Lang.T("После переноса в источнике этих объектов не останется."));
         }
-        if (existing.Count > 0)
-        {
-            lines.Add("");
-            lines.Add(Lang.F("В приёмнике уже есть: {0}", string.Join(", ", existing.Take(5))));
-            lines.Add(Lang.T("Совпадающие имена будут перезаписаны."));
-        }
-
-        var go = await Dialog.Ask(this, move ? "Перенести?" : "Скопировать?", lines, move ? "ПЕРЕНЕСТИ" : "КОПИРОВАТЬ", move ? Tone.Warn : Tone.Plain);
+        lines.AddRange(plan.Details);
+        var ok = plan.Conflicts ? (move ? "ПЕРЕНЕСТИ С ЗАМЕНОЙ" : "КОПИРОВАТЬ С ЗАМЕНОЙ")
+            : move ? "ПЕРЕНЕСТИ" : "КОПИРОВАТЬ";
+        var go = await Dialog.Ask(this, move ? "Перенести?" : "Скопировать?", lines, ok,
+            move || plan.Conflicts ? Tone.Warn : Tone.Run, badge: plan.Summary, cautious: move || plan.Conflicts, planRows: plan.Rows);
         if (go is null) { Journal.Add(Lang.T("[окно] отменено")); return; }
 
+        if (!StillCurrent(source, target)) return;
         // A machine over ssh does not let the time of a folder be set - see Sync.
         var dirTime = source.Machine || target.Machine ? new[] { "--no-update-dir-modtime" } : Array.Empty<string>();
         var verb = move ? "move" : "copy";
@@ -160,10 +253,10 @@ public partial class MainWindow
             var operation = item.IsDir
                 ? new List<string> { verb, src, dst, "--create-empty-src-dirs", "--metadata" }.Concat(dirTime)
                 : new List<string> { verb + "to", src, dst, "--metadata" };
-            jobs.Add(RcloneJob($"{Lang.T(title)}: {item.Name}", operation, transfer: true));
+            jobs.Add(GuardPlaces(plan.Protect(RcloneJob($"{Lang.T(title)}: {item.Name}", operation, transfer: true), item.Name), source, target));
         }
         Journal.Add(Lang.F("в очередь добавлено: {0}", selected.Count));
-        _jobs.Enqueue(jobs);
+        _jobs.EnqueuePlan(jobs.ToArray());
     }
 
     /// <summary>A path inside a source with one kind of slash and none at the end: two paths are compared as such.</summary>
@@ -199,6 +292,7 @@ public partial class MainWindow
     {
         using var pending = Pending();
         var panel = _active;
+        if (!Ready(panel)) return;
         var item = panel.Selection().FirstOrDefault();
         if (item is null || AtDisks(panel)) { Journal.Add(Lang.T("[окно] нечего переименовывать")); return; }
         var place = Place.Of(panel);
@@ -212,7 +306,8 @@ public partial class MainWindow
         var folder = Sources.Parent(place.Key, to) ?? place.Path;
 
         // The folder the new name goes into, and the one the object lies in now: a name with a folder in it moves the object.
-        string into = Sources.RemotePath(place.Key, folder), home = Sources.RemotePath(place.Key, place.Path);
+        if (!StillCurrent(place)) return;
+        string into = place.Binding.Address(folder), home = place.Binding.Address(place.Path);
         // What stands in the way of the new name in a folder just read, or null.
         string? Refusal(List<Rclone.Listed>? listed, Rclone.Answer read)
         {
@@ -228,6 +323,7 @@ public partial class MainWindow
         SetStatus(Lang.T("проверяю, свободно ли имя…"));
         var (rows, answer) = await Rclone.List(into, CancellationToken.None);
         SetStatus("");
+        if (!StillCurrent(place)) return;
         if (Refusal(rows, answer) is { } refusal) { Say(refusal); return; }
 
         // Asked once more when the turn of the job comes: the queue may have held it behind a long
@@ -264,25 +360,27 @@ public partial class MainWindow
             second.Undone = Lang.F("объект остался под временным именем «{0}»: имя ему возвращает F2", Leaf(between));
             if (item.IsDir) second.After = cancel => Stayed(Leaf(between), newLeaf, cancel);
             first.Then = second;
-            _jobs.Enqueue(first);
+            _jobs.Enqueue(GuardPlaces(first, place));
             return;
         }
         var job = Move(item.Name, name);
         job.Before = StillFree;
         if (item.IsDir) job.After = cancel => Stayed(oldLeaf, newLeaf, cancel);
-        _jobs.Enqueue(job);
+        _jobs.Enqueue(GuardPlaces(job, place));
     }
 
     async void Mkdir()
     {
         using var pending = Pending();
         var panel = _active;
+        if (!Ready(panel)) return;
         if (AtDisks(panel)) { Journal.Add(Lang.T("[окно] обе панели должны стоять в папке, а не на списке дисков")); return; }
         var place = Place.Of(panel);
         var where = Where(panel);
         var name = await Dialog.Ask(this, "Имя новой папки", new[] { Lang.T("ГДЕ: ") + where }, "СОЗДАТЬ", value: Lang.T("Новая папка"));
         if (string.IsNullOrEmpty(name)) return;
-        _jobs.Enqueue(RcloneJob(Lang.F("ПАПКА: {0}", name), new[] { "mkdir", place.Target(name) }, transfer: false));
+        if (!StillCurrent(place)) return;
+        _jobs.Enqueue(GuardPlaces(RcloneJob(Lang.F("ПАПКА: {0}", name), new[] { "mkdir", place.Target(name) }, transfer: false), place));
     }
 
     /// <summary>
@@ -297,6 +395,7 @@ public partial class MainWindow
     {
         using var pending = Pending();
         var panel = _active;
+        if (!Ready(panel)) return;
         // One object at a time, as the PowerShell window did: the first of the marked, or the row under the cursor.
         var item = panel.Selection().FirstOrDefault();
         if (item is null || AtDisks(panel)) { Journal.Add(Lang.T("[окно] нечего удалять")); return; }
@@ -305,6 +404,8 @@ public partial class MainWindow
         var where = Where(panel);
         bool local = !Sources.Get(place.Key).IsRemote, bin = local && !permanent;
 
+        var plan = new TransferPlan(place.Binding.Address(place.Path), null, new[] { item });
+        if (!await Review(plan, place)) return;
         var go = await Dialog.Ask(this, Lang.F(local && permanent ? "Удалить насовсем «{0}»?" : "Удалить «{0}»?", item.Name), new[]
         {
             Lang.T("ГДЕ: ") + where,
@@ -312,14 +413,15 @@ public partial class MainWindow
             bin ? "Уйдёт в корзину Windows — оттуда можно вернуть."
                 : local ? "Мимо корзины — вернуть будет нельзя."
                 : "Корзины у удалённых источников нет — восстановить будет нечем.",
-        }, local && permanent ? "УДАЛИТЬ НАСОВСЕМ" : "УДАЛИТЬ", Tone.Danger, badge: local && permanent ? "МИМО КОРЗИНЫ" : null);
+        }, local && permanent ? "УДАЛИТЬ НАСОВСЕМ" : "УДАЛИТЬ", Tone.Danger, badge: (local && permanent ? Lang.T("МИМО КОРЗИНЫ") + " · " : "") + plan.Summary, cautious: true, planRows: plan.Rows);
         if (go is null) return;
 
+        if (!StillCurrent(place)) return;
         if (bin)
         {
             var full = Path.GetFullPath(Sources.Child(place.Path, item.Name));
             Journal.Add(Lang.F("[удаление] в корзину Windows: {0}", full));
-            _jobs.Enqueue(BinJob(Lang.F("УДАЛЕНИЕ: {0}", item.Name), full));
+            _jobs.EnqueuePlan(GuardPlaces(plan.Protect(BinJob(Lang.F("УДАЛЕНИЕ: {0}", item.Name), full)), place));
             return;
         }
 
@@ -330,7 +432,7 @@ public partial class MainWindow
         // Only time helps, so machines over ssh get more tries - with the pause up to half a minute.
         var retries = place.Machine ? new[] { "--retries", "6" } : Array.Empty<string>();
         Journal.Add($"[удаление] {verb} {target}");
-        _jobs.Enqueue(RcloneJob(Lang.F("УДАЛЕНИЕ: {0}", item.Name), new[] { verb, target }.Concat(retries), transfer: false));
+        _jobs.EnqueuePlan(GuardPlaces(plan.Protect(RcloneJob(Lang.F("УДАЛЕНИЕ: {0}", item.Name), new[] { verb, target }.Concat(retries), transfer: false)), place));
     }
 
     /// <summary>
@@ -354,7 +456,6 @@ public partial class MainWindow
         },
     };
 
-    static readonly Regex FilterChars = new(@"([\\*?\[\]{}])", RegexOptions.Compiled);
 
     /// <summary>
     /// The synchronisation of the two open folders: the active panel is the source, the other one
@@ -367,6 +468,7 @@ public partial class MainWindow
         using var pending = Pending();
         if (mode == "bisync" && !NeedData()) return;
         FilePanel from = _active, to = Other;
+        if (!Ready(from, to)) return;
         if (AtDisks(from) || AtDisks(to)) { Journal.Add(Lang.T("[окно] обе панели должны стоять в папке, а не на списке дисков")); return; }
         string src = Sources.RemotePath(from.SourceKey, from.Path), dst = Sources.RemotePath(to.SourceKey, to.Path);
         if (src == dst) { Journal.Add(Lang.T("[окно] источник и приёмник совпадают")); return; }
@@ -376,6 +478,14 @@ public partial class MainWindow
 
         string srcLabel = $"{Label(from)} : {from.Path}", dstLabel = $"{Label(to)} : {to.Path}";
         var marked = from.Rows.Where(r => r.Checked).ToList();
+        // A flat view contains files only and can be truncated. Never infer
+        // permission to sync the entire tree from the absence of marks there.
+        if ((from.FlatView || to.FlatView) && (marked.Count == 0 || mode == "bisync"))
+        {
+            Say("Отметьте файлы в источнике или выйдите из плоского списка для синхронизации папок.");
+            return;
+        }
+        if (mode == "bisync" && marked.Count > 0) { Journal.Add(Lang.T("[окно] BISYNC работает по папке целиком: снимите отметки или войдите в нужную папку")); return; }
         // The last of what is asked of the panels: after the first wait they may stand elsewhere.
         Place source = Place.Of(from), target = Place.Of(to);
         var (fromSource, toSource) = (Sources.Get(source.Key), Sources.Get(target.Key));
@@ -388,9 +498,8 @@ public partial class MainWindow
         var filters = new List<string>();
         foreach (var row in marked)
         {
-            var pattern = FilterChars.Replace(row.Name, @"\$1");
             filters.Add("--include");
-            filters.Add(row.IsDir ? $"/{pattern}/**" : $"/{pattern}");
+            filters.Add(TransferPlan.Filter(row.Name, row.IsDir));
         }
         var scope = marked.Count > 0 ? Lang.F(" · отмечено: {0}", marked.Count) : "";
 
@@ -419,128 +528,61 @@ public partial class MainWindow
             return Lang.F("ТОЛЬКО ОТМЕЧЕННОЕ ({0}): {1}{2}", marked.Count, string.Join(", ", marked.Take(8).Select(r => r.Name)), tail);
         }
 
-        switch (mode)
+        if (mode is not ("copy" or "mirror" or "bisync")) return;
+        bool bi = mode == "bisync", mirror = mode == "mirror";
+        bool first = bi && !DataStore.PairKnown(pairSrc, pairDst);
+        var operation = bi
+            ? new List<string> { "bisync", pairSrc, pairDst, "--max-delete", "50", "--workdir", DataStore.PairState(pairSrc, pairDst, create: false) }
+            : new List<string> { mirror ? "sync" : "copy", src, dst };
+        if (mirror) operation.AddRange(["--max-delete", "200"]);
+        if (first) operation.Add("--resync");
+        operation.AddRange(filters);
+        operation.AddRange(carry);
+        var roads = bi ? srcRoad.Concat(dstRoad).ToArray() : [];
+        var plan = new TransferPlan(bi ? pairSrc : src, bi ? pairDst : dst, marked, operation, roads);
+        if (!await Review(plan, source, target)) return;
+        var lines = new List<string>
         {
-            case "copy":
-            {
-                // COPY deletes nothing, and for long there was no question here. But F11 stands
-                // beside F12 and is pressed by mistake: on 24.09.2026 16 754 files, 4.6 GB, left
-                // in 25 seconds without a single question. It asks, and says how much will go.
-                SetStatus("считаю, что поедет…");
-                var plan = await MeasureCopy(src, dst, filters, carry);
-                SetStatus("");
-                string badge = plan is null ? Lang.T("СКОЛЬКО ПОЕДЕТ · сосчитать не успел")
-                    : plan.Value.Files == 0 ? Lang.T("ПРИЁМНИК УЖЕ СВЕЖИЙ · копировать нечего")
-                    : Lang.F("БУДЕТ СКОПИРОВАНО: {0} файл. · {1}", plan.Value.Files, Format.Size(plan.Value.Bytes));
-                var go = await Dialog.Ask(this, "Долить новое в приёмник?", new[]
-                {
-                    Lang.T("ИСТОЧНИК: ") + srcLabel,
-                    Lang.T("ПРИЁМНИК: ") + dstLabel,
-                    Lang.T("ДОЛИВАЕМ: ") + What(),
-                    "",
-                    "Копируется то, чего в приёмнике нет или что там старее. Ничего не удаляется.",
-                }, "COPY", Tone.Run, badge: badge);
-                if (go is null) return;
-                _jobs.Enqueue(RcloneJob(Lang.F("ОБНОВЛЕНИЕ: {0} -> {1}{2}", srcLabel, dstLabel, scope),
-                    new[] { "copy", src, dst }.Concat(filters).Concat(carry), transfer: true));
-                break;
-            }
-            case "mirror":
-            {
-                // A mirror deletes in the target everything the source does not have. It asks
-                // plainly, naming both sides in words, with a fuse against a swapped direction.
-                var note = marked.Count > 0
-                    ? "Внутри этих веток из приёмника удалится всё, чего нет в источнике. Остальное в приёмнике не тронется."
-                    : "Всё, чего нет в источнике, из приёмника будет удалено.";
-                var go = await Dialog.Ask(this, "Сделать приёмник точной копией источника?", new[]
-                {
-                    Lang.T("ИСТОЧНИК: ") + srcLabel,
-                    Lang.T("ПРИЁМНИК: ") + dstLabel,
-                    Lang.T("РАВНЯЕМ: ") + What(),
-                    "",
-                    note,
-                }, "SYNC", Tone.Warn);
-                if (go is null) return;
-                _jobs.Enqueue(RcloneJob(Lang.F("SYNC: {0} -> {1}{2}", srcLabel, dstLabel, scope),
-                    new[] { "sync", src, dst, "--max-delete", "200" }.Concat(filters).Concat(carry), transfer: true));
-                break;
-            }
-            case "bisync":
-            {
-                // bisync remembers the state of a pair; its first run must go with --resync - it
-                // decides whose version counts as the right one.
-                if (marked.Count > 0) { Journal.Add(Lang.T("[окно] BISYNC работает по папке целиком: снимите отметки или войдите в нужную папку")); return; }
-                // The state of the pair - the listings rclone compares with - lies in the data folder, a
-                // folder a pair, and the pair is known while they are there (Core\DataStore.cs). Both
-                // the folder and the listings go by the names of the two ends, so the ends are named
-                // the same by any road: a pair made at home is not a new pair from afar.
-                var operation = new List<string> { "bisync", pairSrc, pairDst, "--max-delete", "50", "--workdir", DataStore.PairState(pairSrc, pairDst) };
-                operation.AddRange(carry);
-                Action? remember = null;
-                if (!DataStore.PairKnown(pairSrc, pairDst))
-                {
-                    var go = await Dialog.Ask(this, "Эта пара папок синхронизируется впервые", new[]
-                    {
-                        Lang.T("ИСТОЧНИК: ") + srcLabel,
-                        Lang.T("ПРИЁМНИК: ") + dstLabel,
-                        "",
-                        "Первый прогон принимает содержимое источника за верное и приводит приёмник к нему.",
-                    }, "НАЧАТЬ", Tone.Warn);
-                    if (go is null) return;
-                    operation.Add("--resync");
-                    // The pair is remembered after its run succeeded, not before it: a first run that
-                    // failed must ask again and go with --resync again.
-                    remember = () => DataStore.RememberPair(pairSrc, pairDst);
-                }
-                var job = RcloneJob(Lang.F("BISYNC: {0} <-> {1}", srcLabel, dstLabel), operation, transfer: true, onSuccess: remember);
-                // The road of each end, for this run alone: variables of the child, above the file of the config.
-                foreach (var (name, value) in srcRoad.Concat(dstRoad)) job.Env[name] = value;
-                // An ssh program laid over a remote that names a host is what this run asks for, and rclone
-                // says so on every call. In this job that is no news; in any other it is a mistake of the config.
-                if (srcRoad.Concat(dstRoad).Any(road => road.Key.EndsWith("_SSH", StringComparison.Ordinal) && road.Value.Length > 0))
-                    job.Hush = new[] { Journal.SshOverHost };
-                _jobs.Enqueue(job);
-                break;
-            }
-        }
-    }
-
-    /// <summary>
-    /// How much COPY will take: files and bytes, by a dry run with the same switches and filters
-    /// as the transfer itself - otherwise the number would answer a question nobody asked. The
-    /// JSON log holds the size as a number; it is written to a file, not read from the stream.
-    /// Null - not counted in time: the question is shown without the number, and is no weaker.
-    /// </summary>
-    async Task<(int Files, long Bytes)?> MeasureCopy(string src, string dst, IEnumerable<string> filters, IEnumerable<string> carry)
-    {
-        var log = Path.Combine(Path.GetTempPath(), $"audion-copy-plan-{Guid.NewGuid():N}.log");
-        try
+            Lang.T("ИСТОЧНИК: ") + srcLabel,
+            Lang.T("ПРИЁМНИК: ") + dstLabel,
+            Lang.T("Область: ") + What(),
+        };
+        lines.AddRange(plan.Details);
+        if (bi)
         {
-            var operation = new List<string> { "copy", src, dst };
-            operation.AddRange(filters);
-            operation.AddRange(carry);
-            operation.AddRange(new[] { "--dry-run", "--use-json-log", "--verbose", "--stats", "0", "--log-file", log });
-            var answer = await Rclone.Run(operation, 120, CancellationToken.None);
-            if (answer.Code != 0 || !File.Exists(log)) return null;
-            int files = 0;
-            long bytes = 0;
-            foreach (var line in await File.ReadAllLinesAsync(log))
-            {
-                if (line.Trim().Length == 0) continue;
-                try
-                {
-                    using var doc = JsonDocument.Parse(line);
-                    // Files only: rclone reports the times of folders the same way, and they are not copied.
-                    if (!doc.RootElement.TryGetProperty("skipped", out var skipped) || skipped.GetString() != "copy") continue;
-                    files++;
-                    if (doc.RootElement.TryGetProperty("size", out var size) && size.TryGetInt64(out var n)) bytes += n;
-                }
-                catch { }
-            }
-            return (files, bytes);
+            lines.Add(first ? "Первый запуск объединяет обе папки. При конфликте приоритет у первой."
+                : "Изменения и удаления передаются в обе стороны. Проверяется вся пара.");
         }
-        catch { return null; }
-        finally { try { File.Delete(log); } catch { } }
-    }
+        else if (mirror)
+            lines.Add(marked.Count > 0
+                ? "Внутри этих веток из приёмника удалится всё, чего нет в источнике. Остальное в приёмнике не тронется."
+                : "Всё, чего нет в источнике, из приёмника будет удалено.");
+        else lines.Add("Лишние файлы сохраняются. Отличающиеся файлы могут быть заменены, даже если они новее.");
+        var head = bi ? (first ? "Эта пара папок синхронизируется впервые" : "Синхронизировать в обе стороны?")
+            : mirror ? "Сделать приёмник точной копией источника?" : "Обновить файлы в приёмнике?";
+        var ok = bi ? "BISYNC" : mirror ? "SYNC" : plan.Conflicts ? "COPY С ЗАМЕНОЙ" : "COPY";
+        bool cautious = bi || mirror || plan.Conflicts;
+        var go = await Dialog.Ask(this, head, lines, ok, cautious ? Tone.Warn : Tone.Run,
+            badge: plan.Summary, cautious: cautious, planRows: plan.Rows);
+        if (go is null || !StillCurrent(source, target)) return;
 
+        if (bi)
+        {
+            if (DataStore.PairKnown(pairSrc, pairDst) == first)
+            {
+                Say(Lang.F("План устарел ({0}). Проверьте изменения и подтвердите заново.", "BISYNC"));
+                return;
+            }
+            try { DataStore.PairState(pairSrc, pairDst); }
+            catch { Say("Не удалось проверить весь план. Запись отменена."); return; }
+        }
+        var title = bi ? Lang.F("BISYNC: {0} <-> {1}", srcLabel, dstLabel)
+            : Lang.F(mirror ? "SYNC: {0} -> {1}{2}" : "ОБНОВЛЕНИЕ: {0} -> {1}{2}", srcLabel, dstLabel, scope);
+        var job = RcloneJob(title, operation, transfer: true,
+            onSuccess: first ? () => DataStore.RememberPair(pairSrc, pairDst) : null);
+        foreach (var (name, value) in roads) job.Env[name] = value;
+        if (roads.Any(road => road.Key.EndsWith("_SSH", StringComparison.Ordinal) && road.Value.Length > 0))
+            job.Hush = new[] { Journal.SshOverHost };
+        _jobs.EnqueuePlan(GuardPlaces(plan.Protect(job), source, target));
+    }
 }

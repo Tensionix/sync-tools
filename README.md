@@ -8,15 +8,14 @@
   <a href="https://github.com/Tensionix/sync-tools/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Tensionix/sync-tools?style=flat-square&color=5fd08a&logo=apache&logoColor=white&cacheSeconds=3600"></a>
 </p>
 
-**Version 3.0.0** · 2026-12-16 · 138.9 MB
+**Version 3.0.0** · 2026-12-16 · 209.6 MB
 
-- [Direct download](https://dl.audion.dev/sync-tools/3.0.0/Audion_Sync_Tools_v3.0.0.zip) — unmetered, no rate limits
+- [Direct download](https://audion.dev/get/sync-tools/3.0.0/Audion_Sync_Tools_v3.0.0_Full.zip) — unmetered, no rate limits
 - [Project page](https://audion.dev/downloads/sync-tools) — every version and how to install
-- [GitHub release](https://github.com/Tensionix/sync-tools/releases/tag/v3.0.0)
 
 <p align="center"><img src="Docs/screenshot.png" alt="The program window" width="560"></p>
 
-`SHA-256: fe7457301000fce0f7ab6cda326536fc74be57e1c30552262c899cb29639feab`
+`SHA-256: 19a86256144366666e60af910bb2c5d76201f7528f99509b082c97314916e12f`
 
 ---
 
@@ -236,7 +235,7 @@ protected secrets are not cleaned. Temporary old copies are removed after verifi
 **._runtime is disposable.** With the program closed and CLI operations finished,
 it can be deleted both here and in DATA. Cloud sessions and BISYNC belong only to
 DATA/config; recovery journals and backup settings belong to DATA/Recovery. Legacy
-files migrate with hash checks: [SYNC ALL](Docs/SYNC_ALL_EN.md).
+files migrate with hash checks: [SYNC ALL](Docs/SYNC_ALL_EN.md#removing-the-temporary-folder).
 
 **A button calls a wrapper.** Nothing must happen in the window that cannot be
 done from a console — otherwise the window and the wrappers drift apart.

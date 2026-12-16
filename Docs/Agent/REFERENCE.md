@@ -163,7 +163,7 @@ frames, buttons, list background - are the theme dictionaries of
     socks-base.cmd                  a SOCKS5 proxy into the home network
 
     Open-Forward.ps1 base desktop                          the same by hand
-    Open-Forward.ps1 base web -RemoteHost 192.168.1.1      any web face
+    Open-Forward.ps1 base web -RemoteHost 192.0.2.1      any web face
     Open-Forward.ps1 base port -RemoteHost X -RemotePort N any TCP port
     Open-Forward.ps1 base-cf desktop                       over a named route
 

@@ -2,7 +2,7 @@
 .SYNOPSIS
     Поставить OpenSSH Server на этой машине без Windows Update.
 .DESCRIPTION
-    Самостоятельный сценарий - работает на голой машине, набор не нужен. Тянет
+    Сценарий использует список доверенных сетей выбранной DATA. Тянет
     официальный пакет (Microsoft, PowerShell/Win32-OpenSSH), проверяет подпись
     Microsoft и ставит из временной папки. Пакет нигде не хранится - всегда
     берётся свежий. Дальше включает службу и открывает порт 22 своим сетям.
@@ -69,6 +69,16 @@ function Test-SshdAnswers {
     return $false
 }
 
+$appRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$identityLibrary = Join-Path $appRoot 'Engine\SshHostIdentity.ps1'
+if (Test-Path -LiteralPath $identityLibrary) {
+    . (Join-Path $appRoot 'Engine\DataRoot.ps1')
+    $Root = Get-AbkDataRootPath -AppRoot $appRoot -Root $Root
+    if (!$Anywhere) { $Trusted = @(Get-AbkNetworkList -DataRoot $Root -Kind SSH) }
+} elseif ($Root -or !$Anywhere) {
+    throw 'Install SSHD from the complete Sync Tools program with the selected DATA folder.'
+}
+
 if (-not (Test-Admin)) {
     Say "нужны права администратора - поднимаю (UAC)..." Yellow
     $a = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-Elevated')
@@ -85,11 +95,7 @@ trap { Write-Host "`n  Сорвалось: $($_.Exception.Message)`n" -Foregroun
 
 Write-Host "`n=== OpenSSH Server на $env:COMPUTERNAME ===`n" -ForegroundColor Cyan
 
-$appRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$identityLibrary = Join-Path $appRoot 'Engine\SshHostIdentity.ps1'
 if (Test-Path -LiteralPath $identityLibrary) {
-    . (Join-Path $appRoot 'Engine\DataRoot.ps1')
-    $Root = Get-AbkDataRootPath -AppRoot $appRoot -Root $Root
     . $identityLibrary
     $null = Restore-AbkSshHostIdentity -DataRoot $Root
 } elseif ($Root) { throw 'Host identity library missing; use the complete Sync Tools program' }
@@ -137,7 +143,6 @@ Say "служба sshd: $((Get-Service sshd).Status), автозапуск" Gree
 if ($Root) { $null = Save-AbkSshHostIdentity -DataRoot $Root }
 
 $RuleName = 'Audion Remote Files (SSH 22)'
-$Trusted = @('192.168.10.0/24','192.168.2.0/24','192.168.5.0/24','10.11.0.0/24','10.10.0.0/24','10.12.0.0/24','192.168.15.0/24','172.16.6.0/24')
 Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue | Disable-NetFirewallRule -ErrorAction SilentlyContinue
 if (Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue) { Remove-NetFirewallRule -DisplayName $RuleName }
 $scope = if ($Anywhere) { 'Any' } else { $Trusted }

@@ -171,6 +171,17 @@ function Test-Content([string]$from, [string]$to, [bool]$folder) {
     $reply.verified = $true
 }
 
+# Match the GUI's drive-root check. An absent provider ID still permits the
+# normal plan comparison, but losing a previously reported ID is a conflict.
+function Get-DriveIdentity($endpoint) {
+    if (!$endpoint.remote -or $endpoint.remote -eq 'r2' -or $endpoint.tail -notmatch '^(/?[a-z]:/)') { return }
+    $root = $endpoint.remote + ':' + $Matches[1]
+    $rootStat = (Invoke-Transport @('lsjson',$root,'--stat','--no-mimetype','--no-modtime') 15) | ConvertFrom-Json
+    if ($rootStat.IsDir -isnot [bool] -or !$rootStat.IsDir -or
+        ($null -ne $rootStat.ID -and $rootStat.ID -isnot [string])) { Stop-Agent 'conflict' 3 }
+    if (![string]::IsNullOrWhiteSpace($rootStat.ID)) { return $rootStat.ID }
+}
+
 function Invoke-Transfer {
     $compare = $reply.operation -eq 'compare'
     if ($compare) { Test-Usage 2 } else { Test-Usage 2 @('--dry-run','--overwrite') }
@@ -195,6 +206,8 @@ function Invoke-Transfer {
     $reply.source = $from
     $reply.destination = $to
     $reply.stage = 'source'
+    $remoteSide = if ($src.remote) { $src } else { $dst }
+    $driveId = Get-DriveIdentity $remoteSide
     if (!$src.remote) {
         if (![IO.Path]::Exists($from)) { Stop-Agent 'source_missing' }
         $folder = [IO.Directory]::Exists($from)
@@ -232,6 +245,31 @@ function Invoke-Transfer {
     }
     if ($flags['--dry-run']) { $reply.dryRun = $true; return }
     if ($reply.wouldBlock) { Stop-Agent 'conflict' 3 }
+    # Parallel listings are unordered. Compare actions and literal names, not just totals.
+    $again = Invoke-Transport ($operation + '--dry-run') 0
+    if ($log -cne $again) {
+        [string[]]$expected = $log -split '\r?\n'
+        [string[]]$current = $again -split '\r?\n'
+        [Array]::Sort($expected, [StringComparer]::Ordinal)
+        [Array]::Sort($current, [StringComparer]::Ordinal)
+        if (![Linq.Enumerable]::SequenceEqual($expected, $current, [StringComparer]::Ordinal)) {
+            Stop-Agent 'conflict' 3
+        }
+    }
+    if ($driveId -cne (Get-DriveIdentity $remoteSide)) { Stop-Agent 'conflict' 3 }
+    # Revalidate local parents and descendants after the last remote read.
+    if (!$src.remote) {
+        $null = Get-LocalPath $from
+        if (![IO.Path]::Exists($from) -or [IO.Directory]::Exists($from) -ne $folder) { Stop-Agent 'conflict' 3 }
+        Test-Tree $from
+    }
+    if (!$dst.remote) {
+        $null = Get-LocalPath $to
+        if ([IO.File]::Exists($dst.path) -or ([IO.Path]::Exists($to) -and [IO.Directory]::Exists($to) -ne $folder)) {
+            Stop-Agent 'type_conflict'
+        }
+        Test-Tree $to
+    }
     if (!$reply.overwrite) { $operation += @('--immutable','--ignore-existing') }
     else {
         # A multipart object may have no common hash. Force explicit replacements even at equal size.
@@ -341,7 +379,7 @@ function Invoke-Library {
     if ($reply.operation -eq 'sync project') {
         Test-Usage 1 @('--dry-run')
         $folder = $paths[0]
-        if (!$folder.Trim() -or $folder -match '[,\r\n]|^-|^(Forgejo Mirror|Snapshots|Repositories)$' -or $folder -ne $folder.Trim()) {
+        if (!$folder.Trim() -or $folder -match '[,\\:\x00-\x1f]|^-|(^|/)\.{1,2}(/|$)|^/|/$|//|^(Forgejo Mirror|Snapshots|Repositories)$|^(config|Tunnel|Recovery|\._runtime)(/|$)' -or $folder -ne $folder.Trim()) {
             Stop-Agent 'invalid_project'
         }
         $options += @('-Only',$folder)
@@ -352,6 +390,8 @@ function Invoke-Library {
     $reply.repositories = [int]$Matches[1]
     if ($preview -notmatch '(?m)^Managed folders: (.+)$') { Stop-Agent 'invalid_inventory' 1 }
     $reply.folders = ConvertFrom-Json -InputObject $Matches[1] -NoEnumerate
+    if ($reply.folders -isnot [array] -or ($options.Count -and
+        ($reply.folders.Count -ne 1 -or $reply.folders[0] -cne $folder))) { Stop-Agent 'invalid_inventory' 1 }
     $reply.mode = 'MIR'
     $reply.replacesLocalChanges = $true
     $reply.dryRun = [bool]$flags['--dry-run']
@@ -361,7 +401,12 @@ function Invoke-Library {
     $reply.stage = 'sync'
     $reply.writeStarted = $true
     $null = Invoke-Job 'Sync-AudionBackup' $options 0
-    $null = Read-Catalog
+    $written = Read-Catalog
+    if ($written.selected -isnot [array] -or
+        ($options.Count -and ($written.selected.Count -ne 1 -or $written.selected[0] -cne $folder -or $written.mirrorsInstalled -ne $false)) -or
+        (!$options.Count -and ($written.selected.Count -ne 0 -or $written.mirrorsInstalled -ne $true))) {
+        Stop-Agent 'invalid_catalog' 1
+    }
 }
 
 function Invoke-Private {
@@ -373,7 +418,9 @@ function Invoke-Private {
     if (!$state.config -or !$state.rclone -or !$state.r2Credentials -or (Get-Transports).r2 -ne 's3') { Stop-Agent 'r2_setup_missing' 1 }
     $options = @('-ArchiveRoot',$dir)
     $reply.stage = 'private_preview'
-    $preview = Invoke-Job 'Backup-AudionArchives' ($options + '-Status') 180
+    $preview = Invoke-Job 'Backup-AudionArchives' ($options + @('-Status','-ShowPlanId')) 180
+    if ($preview -notmatch '(?m)^Plan ID\s+:\s+([0-9A-F]{64})\r?$') { Stop-Agent 'invalid_preview' 1 }
+    $planId = $Matches[1]
     if ($preview -notmatch '(?m)^Files\s+:\s+(\d+)') { Stop-Agent 'invalid_preview' 1 }
     $reply.files = [int]$Matches[1]
     $reply.dryRun = !$flags['--publish']
@@ -382,7 +429,7 @@ function Invoke-Private {
     if ($reply.dryRun) { return }
     $reply.stage = 'private_backup'
     $reply.writeStarted = $true
-    $result = Invoke-Job 'Backup-AudionArchives' ($options + '-Publish') 0
+    $result = Invoke-Job 'Backup-AudionArchives' ($options + @('-Publish','-ExpectedPlan',$planId)) 0
     $reply.rotationWarning = $result.Contains('[WARN]')
     $reply.removed = @([regex]::Matches($result,'(?m)^Removed\s+:\s+(\d{4}-\d\d-\d\d)') | ForEach-Object { $_.Groups[1].Value })
     $reply.verified = $result.Contains('Backup complete:')
@@ -403,10 +450,7 @@ function Invoke-Agent {
     . (Join-Path $PSScriptRoot 'DataRoot.ps1')
     Import-Module (Join-Path $PSScriptRoot 'BackupRclone.psm1') -DisableNameChecking
     $reply.stage = 'data'
-    $profilePath = Join-Path $App 'config\profile.json'
-    if (!$chosen -and [IO.File]::Exists($profilePath)) {
-        $chosen = ([IO.File]::ReadAllText($profilePath) | ConvertFrom-Json).dataRoot
-    }
+    # Leave persisted DATA validation and discovery to the same resolver as RESTORE.
     if ($chosen) { $chosen = Get-LocalPath $chosen }
     $Data = Get-LocalPath (Get-AbkDataRootPath -AppRoot $App -Root $chosen)
     if (![IO.Directory]::Exists($Data) -or (Test-Overlap $Data $App)) { Stop-Agent 'invalid_data_root' }

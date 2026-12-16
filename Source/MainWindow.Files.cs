@@ -40,7 +40,13 @@ public partial class MainWindow
 
     /// <summary>The folder of this machine a panel stands in; null on another machine, in a bucket and on the list of disks.</summary>
     static string? LocalDir(FilePanel panel) =>
-        Sources.Get(panel.SourceKey).IsRemote || panel.Path.Length == 0 ? null : panel.Path;
+        !panel.CanUseListing || Sources.Get(panel.SourceKey).IsRemote || panel.Path.Length == 0 ? null : panel.Path;
+
+    bool ArchiveDestinationReady()
+    {
+        var source = Sources.Get(Other.SourceKey);
+        return (!source.Missing && (source.IsRemote || Other.Path.Length == 0)) || Ready(Other);
+    }
 
     const string NotLocal = "панель стоит не на диске этой машины: редактор и архиватор работают с файлами этой машины";
 
@@ -120,7 +126,9 @@ public partial class MainWindow
         if (names.Count == 0) { Say("нечего упаковывать"); return; }
         if (Archiver.SevenZip is null) { Say("PeaZip не найден: SETTINGS · ОБНОВИТЬ"); return; }
         // Into the other panel, as F5 copies; where that one is not a folder of this machine - next to the source.
+        if (!ArchiveDestinationReady()) return;
         var to = LocalDir(Other) ?? from;
+        var places = to == from ? new[] { Place.Of(_active) } : new[] { Place.Of(_active), Place.Of(Other) };
         if (!await PackDialog.Ask(this, from, names, to, _settings.Pack)) { Say("отменено"); return; }
         _settings.Save();
         // Archives made inside a folder that is then deleted would go with it.
@@ -132,7 +140,7 @@ public partial class MainWindow
         }
         var job = Archiver.PackJob(from, names, to, _settings.Pack.Copy());
         job.Refresh = true;
-        _jobs.Enqueue(job);
+        _jobs.Enqueue(GuardPlaces(job, places));
     }
 
     /// <summary>ALT+F9: the marked archives (first volumes only), into the other panel or here.</summary>
@@ -145,11 +153,13 @@ public partial class MainWindow
         var archives = rows.Where(r => !r.IsDir && Archiver.IsArchive(r.Name)).Select(r => Path.Combine(here, r.Name)).ToList();
         if (archives.Count == 0) { Say("среди отмеченного нет архивов"); return; }
         if (Archiver.SevenZip is null) { Say("PeaZip не найден: SETTINGS · ОБНОВИТЬ"); return; }
+        if (!ArchiveDestinationReady()) return;
         var other = LocalDir(Other);
+        var places = other == null ? new[] { Place.Of(_active) } : new[] { Place.Of(_active), Place.Of(Other) };
         if (!await UnpackDialog.Ask(this, archives, here, other, rows.Count - archives.Count, _settings.Unpack)) { Say("отменено"); return; }
         _settings.Save();
         var job = Archiver.UnpackJob(archives, other, _settings.Unpack.Copy());
         job.Refresh = true;
-        _jobs.Enqueue(job);
+        _jobs.Enqueue(GuardPlaces(job, places));
     }
 }

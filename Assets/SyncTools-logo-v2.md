@@ -1,7 +1,7 @@
 # Audion Sync Tools — logo v2
 
 Put in place: 2026-10-11
-Chosen by the owner from `E:\TOOLS\output\audion-sync-tools-concepts-v1`: variant A1, "S-flow" in sea blue
+Chosen by the owner from `audion-sync-tools-concepts-v1`: variant A1, "S-flow" in sea blue
 and copper (`audion-sync-s-flow-sea-copper.svg`, `audion-sync-s-flow-sea-copper-1024.png`). The nine variants,
 their comparison sheet and the script that rendered them lie in that folder.
 

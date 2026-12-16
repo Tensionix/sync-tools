@@ -126,7 +126,11 @@ button of the header switches the language.
 The first start opens **SETUP**, with **DATA FOLDER**, **RESTORE**, and **SSH/SFTP**
 highlighted. Selecting this machine's data folder enables restore and the connection check.
 A summary appears below the buttons and the terminal shows the full table.
-Scroll horizontally to reach the other SETUP buttons.
+The folder button shows the DATA name. Hover to see the full path.
+**DETAILS** opens the other commands in the same row. If the saved DATA is
+unavailable, select the folder again. To restore without UAC approval, choose
+[User profile only · no UAC](RESTORE_EN.md). This leaves SSHD unchanged.
+Use **SSH/SFTP** to repeat just the check.
 
 A release comes without the tools and without a pointer to the data folder. Both
 are asked in one window as soon as the main one is up:
@@ -168,12 +172,18 @@ All of it is remembered between runs.
 | --- | --- | --- |
 | **SETUP** — first setup, a button at the top right | the profile, `config\rclone`, the golden copy, Export Keys, the data folder, LOCAL | the steps of setting up: addresses, keys, SSHD, SSH TUN, RESTORE, RCLONE.CONF |
 | **SSH KEYS** — machine keys | the golden copy, Export Keys, the profile, `config\rclone` | LIST, SSH-COPY-ID, REVOKE, EXPORT KEYS, R2 CREDS |
-| **TUNNEL** — network setup | the machines, MAIN VPS, LOCAL | the probe and DIAGNOSTICS, CLOUDFLARED, OPENVPN, the router, DNS, WIREGUARD, WG BASE-ROUTER |
+| **TUNNEL** — network setup | the machines, MAIN VPS, LOCAL | the probe and DIAGNOSTICS, CLOUDFLARED, OPENVPN, the router, DNS, WIREGUARD, BASE LAN, BASE GATE |
 | **REMOTE** — terminal and RDP | the machines, MAIN VPS, LOCAL | terminals of machines and routers, RDP, ROUTER WEB, SOCKS, the choice of a terminal program |
 | **STORAGE** — snapshots and R2 | the nightly snapshots, the data folder, five R2 buckets, MAIN VPS, SECOND VPS, LOCAL | SYNC ALL, SYNC SELECTED, DRY RUN, PRIVATE BACKUP |
 | **CLOUDS** — cloud drives | the machines, LOCAL and the clouds you connected | connect a cloud, sign in again, rename, disconnect, check, the keys of the clouds |
 | **SETTINGS** — a button at the top right | the settings in place of the panels | the data folder, tools and versions, the editor of F4, the font, translucency, sizes |
 | **ABOUT** — a button at the top right | the program in place of the panels | the version, the folders, the documents, the link to the releases |
+
+**STORAGE.** Open the current DATA root and mark the folders to update. With no marks, the highlighted rows are used. Press `Ctrl + SYNC SELECTED` to preview that selection. A regular click shows the selection and asks for MIR confirmation. Local edits and extra files in those mirrors may be lost. Even a selective run refreshes the shared snapshot and report. Names containing commas cannot be passed in the list. DRY RUN next to SYNC ALL previews the entire library.
+
+Choose the RELEASE folder for PRIVATE BACKUP. Only top-level files in `_archives_private_full` and `_archives_private_git` are included. Subfolders are skipped. Hidden files and file links stop the check. Review the archive count, destination and dates of snapshots eligible for removal after verification. Review again if the archive inventory, destination or rotation plan changes. The separate DRY RUN next to PRIVATE BACKUP shows details without uploading.
+
+For a remote Windows drive the app checks its root again before writing. If the root is unavailable or its ID changes or disappears, reopen the folder and verify the destination. If the server never reports an ID, a different disk at the same letter may go undetected.
 
 The pin button of the strip between the panels pins a section: at the next
 start the window opens on it. What does not fit across the width of a row moves
@@ -228,7 +238,7 @@ CLIENTS, the private one in the profile.
 | SSH KEYS → EXTERNAL | `R2 CREDS` | `r2.credentials` is in place | an R2 bucket was read in a panel |
 | SSH KEYS → FOLDER | `DATA` | there is a golden copy `Tunnel\SSH` or Export Keys in `Tunnel\Export` | at once |
 | TUNNEL → LOCAL | `WIREGUARD` | the machine has a tunnel client | at once |
-| | `WG BASE-ROUTER` | the config of the tunnel lies in the data | the tunnel service is installed |
+| | `BASE LAN` | the config of the tunnel lies in the data | the tunnel service is installed |
 
 Three buttons of SETUP carry no indicator. `INSTALL` puts `cloudflared.exe` into
 `Tunnel\Bin` and rewrites its own block in `~\.ssh\config` — needed only where
@@ -295,6 +305,8 @@ of thing you are about to change before you even read the captions.
 Separately: danger buttons (REVOKE, DISCONNECT) are painted **Burn Orange** —
 they delete or revoke.
 
+**Operation buttons.** A green line marks copy commands (F5, F11). Amber marks moving files (F6) and sync operations that can delete files (F12, BISYNC). Red marks Delete (F8). Hover to see the colour fill the button. Pressing darkens the fill while the text keeps its original colour.
+
 ### Colours and themes
 
 The sun button of the strip opens the choice of a theme: Audion Vault Dark,
@@ -312,16 +324,25 @@ in the themes of the window, and do not touch the colours of the rows.
 
 ### Panels
 
-Above each panel are the source buttons: what it shows. A local disk, a machine
-over ssh, an R2 bucket and a cloud are the same thing to this program — one
-`rclone` reads them all, and copying works between any two sides. The caption of
-a machine carries the route it is reached by right now:
-`BASE · SSH SECOND VPS`. The list of sources also opens from the keyboard:
-Alt+F1 for the left panel, Alt+F2 for the right one.
+**Folder path.** The full path is visible by default. Click any folder in it to go there. SETTINGS → Full path → HIDE frees a row in both panels. The path buttons stay to the right of the tabs. The F quick filter remains available.
 
-Below them is the path trail: clicking a segment returns to that level. At the
-bottom of the panel is its status line: how many objects, and for a disk — how
-much of it is free.
+The clipboard button on the right opens a path on the selected source. A file path opens the parent and selects the file. An error leaves the previous folder open. The overlapping sheets copy the current folder path regardless of selection. A Windows drive path can be reused on another Windows machine. On a server or cloud, start with / inside the chosen source. Paste a single path without a connection name. Ctrl+Shift+P still copies the addresses of marked items.
+
+**Ribbon.** In REMOTE and TUNNEL, click COMMANDS or press Ctrl+F1 to expand or collapse the ribbon. The pin keeps it open in both sections. Collapsing a pinned ribbon unpins it. SETUP keeps recovery commands visible.
+
+**Machines.** Each panel has its own source row. The active source stays visible. Open the full list with More, Alt+F1 on the left or Alt+F2 on the right. Hover over a machine to see its route. Right-click a machine to open its drives or root, or open a terminal for a configured target. The terminal icon beside the ribbon opens all targets, including routers.
+
+**Folder tabs.** Click + or press Ctrl+T to open the current folder in another tab. Ctrl-click Paste to open a validated path in a new tab. Ctrl+Tab and Ctrl+Shift+Tab switch tabs. Middle-click a tab, use its right-click menu or press Ctrl+W to close it. The last tab stays open. Long names fade at the right edge. Hover to see the full path.
+
+Returning to a machine reads the folder again and locates the file by name. Marks are cleared. A green check means the folder was read successfully. On failure, retry or go to the drives or root. Each side keeps its own tabs and history until the window closes or DATA changes. Ctrl+U swaps panels together with their tabs.
+
+**Tab history.** Alt+← goes back to the previous folder and Alt+→ goes forward. If the file is still there, the cursor returns to it by name. Marks are cleared. Jumping elsewhere before a folder finishes loading skips the interrupted visit. If a drive disappears, Copy still copies the path on screen.
+
+**Folder status.** A grey circle means the listing has yet to be verified. Press Esc while the icon spins to cancel the read. An empty folder also gets a green check. If an orange warning appears, the path stays visible. Hover over the tab for the error and time, or over the machine for the reason behind the route choice. If a connection was replaced under the same name, check the path and retry or open the root. Operations on the old listing stay blocked until the folder is read successfully.
+
+**Queued operations.** You can switch tabs. Each job keeps the confirmed paths and direction. A change to DATA, the connection or the route prevents the job from starting. For local folders the program also checks the Windows volume serial number and directory ID. If either is unavailable or has changed, reopen the folder and check the destination. The log shows why the job stopped. Run the command again to retry.
+
+The status line at the bottom of the panel shows the item count and free disk space when available.
 
 A click on a column heading changes the order of the rows, a second one turns it
 over; the arrow shows what they are ordered by. Folders always stay on top.
@@ -360,7 +381,8 @@ From top to bottom:
 - the arrow up — one level up in the active panel (Backspace);
 - the round arrow — read the active panel again (Ctrl+R);
 - the asterisk — mark rows by masks;
-- the magnifier — the search (Ctrl+F, Alt+F7);
+- the magnifier — search (Ctrl+F, Alt+F7), Ctrl+click — flat view (Ctrl+B)
+- the two columns — compare both folders and their contents (Shift+F2)
 - the two arrows — swap the panels, sources and folders alike (Ctrl+U);
 - the pin — pin the section;
 - the network sign — routes by machine: each machine gets its own;
@@ -371,6 +393,24 @@ From top to bottom:
 - the two lowest buttons put into the clipboard the names of what is marked
   (Ctrl+Shift+N) and its full addresses as `rclone` understands them
   (Ctrl+Shift+P), one a line.
+
+### Comparing folders
+
+Open two folders and press **Shift+F2** or the two-column button between the panels. The comparison covers both folders and their available subfolders, regardless of marks and quick filters. From a drive list or search results, open a folder first. Comparing folders never copies or deletes files.
+
+Each relative path has its own row. For example, `A/twin.bin` and `B/twin.bin` remain separate. Names are case-sensitive. Select a row to see the reason and the available modification times on both sides. Errors and differences appear first.
+
+| Sign | Meaning |
+| --- | --- |
+| ← or → | Path found only on the left or only on the right |
+| ≠ | Different size, date, object type, contents or descendants |
+| ? | Contents unchecked. Matching size and timestamp still leave this sign |
+| ! | Inconclusive check |
+| = | Verified file contents match. For folders the available trees match, including empty folders |
+
+**CHECK CONTENTS** reads files using `rclone check --download`. This can take time and use network bandwidth for SFTP and cloud folders. Identical contents earn `=` even with different timestamps. If the inventory has changed, compare again. Incomplete tree listings produce an error.
+
+`Hide matches` keeps unchecked rows visible. Esc during a scan stops the comparison. Close the finished report to see signs beside names in both panels. A folder sign reflects its descendants. Esc in a panel or reloading either folder clears comparison signs. Marks for file operations are independent.
 
 ### Keys
 
@@ -390,8 +430,10 @@ From top to bottom:
 | Ctrl+R | read the panel again |
 | Ctrl+U | swap the panels |
 | Alt+F1, Alt+F2 | the list of sources of the left and the right panel |
+| Ctrl+B | show files from the current folder and its subfolders in one list or return to the folder |
 | Ctrl+F, Alt+F7 | the search |
 | Ctrl+Enter | a terminal where the panel stands: a folder of this machine or a machine over ssh |
+| Shift+F2 | compare both folders recursively |
 | F2 | rename; a taken name is refused, at the press and right before the job starts |
 | F3 | public links to what is marked in an R2 bucket — into the clipboard |
 | F4 | open the file in the editor |
@@ -434,6 +476,15 @@ panel.
 `MARK` takes the previous marks off and sets new ones, `ADD` keeps the previous
 ones, `CLEAR ALL` removes every mark of the panel, `CLEAR` empties the field,
 the groups and the time.
+
+### Flat view
+
+Open a folder and press **Ctrl+B** or hold Ctrl and click the magnifier between the panels. The scan starts only on request. Each file appears with its relative path. For example, `Photos/May/001.jpg` and `Photos/June/001.jpg` remain separate rows. Archives appear as files.
+
+- The panel shows a file count during the scan. Esc cancels it and keeps the previous list. Switching folders or tabs also cancels the scan.
+- Mark files and press F5 to copy them with their relative paths into the other folder. Review any conflicts before replacing files. F6 moves files and F8 deletes them from their original subfolders.
+- When there are more than 50,000 files, the status line indicates that the list is truncated. Use Ctrl+F to narrow the search. Exit flat view on both sides to sync the entire tree. Sync without source marks is blocked in this view.
+- Press Ctrl+B again, Esc or Backspace to return to the folder. When the quick filter is open, the first Esc closes it. Ctrl+R returns to the folder and reloads it.
 
 ### The search
 
@@ -498,7 +549,7 @@ reads "from the active panel into the other one".
 
 | Button | What it does | Deletes |
 | --- | --- | --- |
-| `F11 COPY →` | tops up what is missing, refreshes what is older | no |
+| `F11 COPY →` | adds missing files and replaces different files | no |
 | `F12 SYNC →` | the destination becomes an exact copy of the source | yes, with confirmation and a 200-file safety catch |
 | `BISYNC ⇄` | changes travel both ways | as needed, safety catch at 50 |
 
@@ -510,17 +561,16 @@ in the destination are left alone. For example: `S:\Audion` on the left,
 brings `E:\Backup\Docs` and `E:\Backup\Engine` in line with the source and leaves
 everything else in `E:\Backup` as it was.
 
-A highlighted row is not a scope — only a mark is. F5 accepts a highlighted
-row because copying spoils nothing; a mirror deletes, so the choice has to be
-deliberate.
+F5 accepts the row under the cursor. Only marks limit the scope of F11 and F12.
+Without marks, check the entire folder before you confirm a mirror.
 
-`BISYNC` is the one that refuses marks: it remembers the state of a folder pair,
-and changing the scope would require a fresh baseline. On the first run of a pair
-it asks which side is authoritative and stores the pair in the data folder: in
-`config\bisync\pairs.json`, and beside it, in `config\bisync\state`, lies what
-`rclone` compares the sides with. When that state is lost, the pair is asked
-about again. The route to a machine does not matter to a pair: made at home, it
-is the same pair from afar and is not asked about again.
+`BISYNC` works with a whole pair of folders. Clear all marks first. Every run
+asks for confirmation. The first run merges both sides and gives the first
+folder priority in a conflict. Subsequent runs propagate changes and deletions
+both ways. DATA stores the pairs in `config\bisync\pairs.json` and comparison
+listings in `config\bisync\state`. A preview uses a private copy of the listings.
+A route change keeps the same pair. Losing the listings requires an initial
+synchronisation again.
 
 **A folder inside a folder.** F5, F6 and all three syncs refuse before the
 question when the target lies inside the source, and `F12 SYNC` and `BISYNC`
@@ -534,6 +584,26 @@ answer, and the operation is not begun.
 All three go into the same queue as F5 and F6.
 
 ### The queue
+
+**Reviewing the plan.** For F5, F6 and F8 the dialog shows the size of the
+selection including nested files. Actual transfer size may be lower. F8 still
+deletes one item at a time. F11, F12, BISYNC and sending via MAIN VPS use
+an rclone dry run. Choose Full list to inspect every row and Back to summary
+to return. Check both folders, direction, matching names and deletions.
+F11 can replace a newer file at the destination. Cancel gets initial focus
+when data is at risk.
+
+During planning, Esc cancels the check. An incomplete preview prevents launch.
+Before starting, the queue rechecks names, types, sizes, available file modification
+times and IDs, plus the action plan for synchronisation. If anything changes,
+refresh the panels and start a new review. This metadata check does not hash
+every file or lock the folders during a transfer.
+
+The log counts jobs. F5 and F6 create one job per selected item. Synchronisation
+counts as one job for the entire scope. A failure skips the remaining jobs
+in that plan. Independent plans continue. STOP reports interrupted and skipped
+jobs separately. Files already written remain in place. For MAIN VPS the window
+reports the launch on the server. Follow progress with `clouds-send.cmd -Watch`.
 
 F5 and F6 do not start an operation at once — they **put the marked items into
 a queue**. The destination is remembered at the moment of adding, so you can
@@ -596,9 +666,7 @@ available.
 | `SSH SECOND VPS` | through the SECOND VPS jump host |
 
 `AUTO` listens to the probe; the others keep what was chosen even when the probe
-disagrees — a person knows more about a network than a knock on a port. The
-route stands in the caption of the source above the panel:
-`BASE · SSH MAIN VPS CF`. A choice made with the buttons of the row holds until
+disagrees — a person knows more about a network than a knock on a port. Hover over a machine to see its route. In narrow windows a single menu lists the common routes. A choice made with the buttons of the row holds until
 the program is closed.
 
 Home always wins. From afar `AUTO` takes the VPS that answers the probe faster:
@@ -665,8 +733,8 @@ for what really broke. Every line with its time also goes into the file of the
 day, `logs\gui-YYYYMMDD.log` in the data folder. A machine far away is taken
 apart by that file.
 
-`COPY` puts what the panel holds into the clipboard — its last three thousand
-lines; `CLEAR` empties the panel. The file of the day keeps everything.
+The overlapping sheets icon copies the last three thousand lines of the panel to the clipboard.
+`CLEAR` empties the panel. The file of the day keeps everything.
 
 An error the handler of a button did not catch does not close the window: it
 goes whole into `logs\gui-crash-<time>.log`, and one line with the name of that
@@ -682,11 +750,11 @@ window opens:
     snapshot: 05.10 04:00, 76 MB, age 11 h
     R2 keys: own, in place
     cloudflared: 2026.9.3
-    sshd: running · WG BASE-ROUTER: installed: router-base-wg
+    sshd: running · BASE LAN: installed: router-base-wg
 
     ===== TUNNELS =====
     clients: WG, RS AWG · installing on RS AWG
-    router-base-wg   up, 34 s ago, 172.16.6.1 answers in 12 ms
+    router-base-wg   up, 34 s ago, 198.51.100.1 answers in 12 ms
     redlinkabcdefgh  up, not ours
 
 TUNNELS lists every tunnel service of the machine, the ones of another VPN too:
@@ -727,11 +795,13 @@ button means a newer version of a tool is out; the hint of the button names whic
   in the system the window stays solid.
 - **SIZES** — `SHORT` (KB, MB, GB) or `IN BYTES`: a few bytes of difference
   between two folders show another version.
-- **BOTTOM ROW OF BUTTONS** — with captions or without.
+- **BOTTOM ROW OF BUTTONS**. AUTO hides the hints if the full buttons would wrap or the window is shorter than 620 DIP. Each line is centred independently. WITH CAPTIONS and NO CAPTIONS override AUTO.
 
 The settings of the window live in `config\gui-settings.json` of the program and
 do not go into the data folder. The sets of masks and the pairs of BISYNC are not
 settings of the window but what was made in it: they lie in the data folder.
+
+Each window saves only the settings changed in that window. For example, closing Search in the first window preserves its size and keeps the path display option chosen in the second window. If both windows change the same setting, the last saved value wins. After a restart, each machine starts with one tab at its root. Folder history stays out of the settings file.
 
 ### ABOUT
 
@@ -821,7 +891,13 @@ no detour; grey — no address written. The hint of the indicator names the
 address and the time of the answer. The network is probed by `PORT 22 TCP PING`
 and once when the window opens.
 
-`SSHD`, `SSH TUN`, `WIREGUARD` and `WG BASE-ROUTER` set up **this** machine. What
+**Trusted SSHD networks.** Before running a full RESTORE, fill in `Tunnel\RemoteDesktop\config\trusted-networks.txt` in the selected DATA folder. List only your own IPv4 networks in CIDR notation, one per line. Use `/32` for a single host. Blank lines and comments after `#` are ignored. Check the list against your own network policy. The template `Tunnel\RemoteDesktop\config\trusted-networks.sample.txt` contains documentation examples only.
+
+A missing, empty or invalid list stops regular RESTORE and MIRROR before any profile or service changes. User profile only mode works without this file. Service checks and removal do not require the list.
+
+**Route checks.** For `Check-Routes.ps1`, optionally create `Tunnel\RemoteDesktop\config\diagnostics.json` in DATA using `diagnostics.sample.json` as a template. The `directory` field selects a folder on BASE. An explicit `-Path` takes priority. The default is the root. To use `-Speed`, set `speedDirectory` to a folder containing a test file over 50 MB. Without this setting the speed test stops.
+
+`SSHD`, `SSH TUN`, `WIREGUARD` and `BASE LAN` set up **this** machine. What
 has to be asked they ask in the window, and the work itself runs in a console of
 its own: it is interactive. All of them ask for administrator rights except
 `SSH TUN`: its channel is held by an ordinary process, not a service.
@@ -926,13 +1002,29 @@ The router password is asked once; with `-Remember` it is stored in the data
 folder under the name of the router and is not asked again. `check-router.cmd`
 shows that the router answers and lists the peers.
 
-`WG BASE-ROUTER` raises the way home from the config the router issues: a client
+**BASE GATE** in TUNNEL opens family access management. Opening the window reads only the local DATA list. Select **REFRESH** to compare the registry with the router configuration and running interface. The check leaves access unchanged.
+
+**Registry** shows the owner's decision and **Router** shows what the check found. A revoked entry that returns appears in the table with a warning. Unknown devices appear only as a count. After an interrupted grant, review the Incomplete row and the gateway before taking further action. Avoid repeating the grant blindly. Unknown entries or discrepancies block new grants and reissuing replies. If revocation is unconfirmed, assume access may still work until you check the router.
+
+The check and handshake ages advance without network polling. After three minutes or a connection failure, the last result is marked stale and the handshake age is hidden. Select **REFRESH** again. The isolation date records a manual confirmation by the owner at gateway setup. Older configurations may lack this date.
+
+A green dot in the client indicates a gateway handshake within the last three minutes. It cannot confirm website availability or the status of a second VPN.
+
+1. On router-base, prepare a separate empty WireGuard interface on a private /24 with gateway .1. Keep the existing WG server for BASE LAN. Enable internet forwarding and block guest access to router services, home networks, other clients, forwarded ports and IPv6 bypasses. Test from a separate device and remove the test peer. In GATEWAY SETTINGS enter the interface, gateway, public host and external DNS, then confirm the test. The port comes from the interface. **The application does not configure or automatically verify the firewall.** Withhold access until isolation has been verified.
+2. SAVE CLIENT exports a single AudionBaseGate.exe for Windows x64 without profiles or keys. On the recipient computer the main button offers to save a .gatereq request. If necessary it offers to install official WireGuard with Windows confirmation. Use the same Windows account with UAC elevation rights. The device generates the key pair and keeps the private key under DPAPI protection.
+3. Exchange files via MAIN VPS. Import with + REQUEST, compare the code by phone, choose a label and grant access. Send the .gate reply and compare its code separately. REPLY saves another copy. The client matches the reply against its own request. Each device requires its own request. PAUSE removes a peer, RESUME restores it and REVOKE prevents reusing the old request. Renaming changes only the local label. Back up the registry in DATA/Tunnel/BaseGate with DATA.
+4. The green button toggles a dedicated Windows service. Closing the window can leave the tunnel active across reboots. Reopen the client to disconnect. The [WireGuard kill switch](https://raw.githubusercontent.com/WireGuard/wireguard-windows/master/docs/netquirk.md) defaults to on while the service runs. Stopping the service removes protection. Change it before connecting. Disabling protection can allow bypasses. The profile targets IPv4 and blocks IPv6 bypasses with protection enabled. Test any second VPN separately.
+5. Drag the background, click compact mode or double-click the background. Select a color or always-on-top mode under ⋮. The footer shows receive and transmit rates in Mbit/s. When connected in compact mode, these rates replace the timer. The down arrow shows incoming traffic and the up arrow shows outgoing traffic. The orange dot indicates an available update. Optionally supply a trusted HTTPS JSON feed with `Version`, `Url` and `Sha256` in gateway settings. Without a feed only WireGuard is checked. Disconnect to download a separate client executable and check its source before launching. WireGuard uses its own updater.
+
+To list devices run `Runs\base-gate.cmd -Root "<DATA>" -Action List`. Use Refresh to query the router.
+
+**Away from home.** With Codex Remote connected to the home computer, transfer the `.gatereq` file to it and supply the code from the client screen separately. In the project chat, ask “Check Laptop.gatereq against <code from the screen>. Do not grant access yet.” The `VerifyRequest` check runs locally. If the device name and ID match and guest isolation has already been tested, you can explicitly approve that request on the home computer. Send the resulting `.gate` file to the client and verify the reply code separately. Both files are transferred manually.
+
+`BASE LAN` raises the way home from the config the router issues: a client
 is added in the settings of its WG server, and the router shows a QR code and a
 file. The script picks a fresh `.conf` from Downloads by itself, or the path is
 given with `-From`. The golden copy of the config is kept in the data, next to
-the keys: `Tunnel\WG\router-base-wg.conf`. Which networks go into the tunnel the
-wizard asks in the window: by default the home one alone, everything else goes
-past the tunnel. The list of networks lies beside it, in `Tunnel\WG\routes.txt`.
+the keys: `Tunnel\WG\router-base-wg.conf`. In BASE LAN, select the networks for this connection. The list is saved in `Tunnel\WG\routes.txt` in the selected DATA folder. An empty list has no default route. Checking and disconnecting leave the list unchanged.
 
 ## The tunnel client
 
@@ -967,7 +1059,7 @@ with AmneziaWG, its own tunnel would look as if it had never been set up.
 The mode toggles with the same press; the tunnel need not be removed.
 
 **The power button** of the strip between the panels switches an already
-installed tunnel on and off. The indicator of `WG BASE-ROUTER` says whether it is
+installed tunnel on and off. The indicator of `BASE LAN` says whether it is
 installed; the power button, whether it is up right now. These are different questions: the service
 can be running while the adapter is disabled.
 
@@ -997,8 +1089,8 @@ is gone, leaving no traces.
 An arbitrary port is given by switches:
 
 ```
-Open-Forward.ps1 base port -RemoteHost 192.168.1.15 -RemotePort 445
-Open-Forward.ps1 base web  -RemoteHost 192.168.1.50
+Open-Forward.ps1 base port -RemoteHost 192.0.2.15 -RemotePort 445
+Open-Forward.ps1 base web  -RemoteHost 192.0.2.50
 Open-Forward.ps1 base-cf desktop
 ```
 

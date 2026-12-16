@@ -24,7 +24,7 @@
     Where the profile keeps its keys. ~\.ssh by default; a test names a throwaway folder.
 
 .EXAMPLE
-    .\New-ClientKey.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Name sample-carbon
+    .\New-ClientKey.ps1 -Root "D:\Data\Audion Backup Example" -Name sample-carbon
 #>
 [CmdletBinding()]
 param(

@@ -4,9 +4,9 @@ rem
 rem The archive root is where _archives_private_full and _archives_private_git
 rem live - the folder the orchestrator builds into.
 rem
-rem   backup.cmd -ArchiveRoot "E:\Releases"           - plan only, writes nothing
-rem   backup.cmd -ArchiveRoot "E:\Releases" -Publish  - upload and rotate
-rem   backup.cmd -ArchiveRoot "E:\Releases" -ProjectName "Audion TC" -Publish
+rem   backup.cmd -ArchiveRoot "D:\Releases"           - plan only, writes nothing
+rem   backup.cmd -ArchiveRoot "D:\Releases" -Publish  - upload and rotate
+rem   backup.cmd -ArchiveRoot "D:\Releases" -ProjectName "Audion TC" -Publish
 rem
 rem Comments are ASCII on purpose - cmd reads .cmd files in the OEM codepage
 rem and chokes on UTF-8 text before chcp has a chance to run.

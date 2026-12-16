@@ -12,6 +12,12 @@
              the live window. RowPicked/RowPickedIdle/MarkInk are Disk Tools' own. -->
         <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ActionCopyHover" Color="#1E4036"/>
+                    <SolidColorBrush x:Key="ActionCopyPressed" Color="#163129"/>
+                    <SolidColorBrush x:Key="ActionCautionHover" Color="#493921"/>
+                    <SolidColorBrush x:Key="ActionCautionPressed" Color="#382B1A"/>
+                    <SolidColorBrush x:Key="ActionDangerHover" Color="#4B292C"/>
+                    <SolidColorBrush x:Key="ActionDangerPressed" Color="#381F22"/>
                     <!-- Audion Sync Tools: the kinds of button groups, the dots of state, the journal. -->
                     <SolidColorBrush x:Key="KindKeys" Color="#cbab55"/>
                     <SolidColorBrush x:Key="KindNet" Color="#5f92c9"/>
@@ -91,6 +97,12 @@
                     <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#33414a"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ActionCopyHover" Color="#CDE7D9"/>
+                    <SolidColorBrush x:Key="ActionCopyPressed" Color="#ADCFBF"/>
+                    <SolidColorBrush x:Key="ActionCautionHover" Color="#F4DFC0"/>
+                    <SolidColorBrush x:Key="ActionCautionPressed" Color="#DFC49D"/>
+                    <SolidColorBrush x:Key="ActionDangerHover" Color="#F6D6D3"/>
+                    <SolidColorBrush x:Key="ActionDangerPressed" Color="#E4B7B6"/>
                     <!-- Audion Sync Tools: the kinds of button groups, the dots of state, the journal. -->
                     <SolidColorBrush x:Key="KindKeys" Color="#8f6f22"/>
                     <SolidColorBrush x:Key="KindNet" Color="#345f92"/>
@@ -246,7 +258,7 @@
                 <SolidColorBrush x:Key="DangerBg" Color="#412402"/>
                 <SolidColorBrush x:Key="DangerBorder" Color="#BA7517"/>
                 </ResourceDictionary>
-                <!-- Audion Vault Dark: the window of Audion DPI Manager one to one (E:\TOOLS\Palettes\Audion DPI Manager.json and
+                <!-- Audion Vault Dark: the window of Audion DPI Manager one to one (Palettes\Audion DPI Manager.json and
                      its Source\App.axaml) - the palette of the Audion Vault portal (after keepandroidopen.org) made firmer for
                      a desktop window: slate grounds from #13171f, the azure accent #01aaff, emerald run with a forest rim,
                      Burn Orange #f57c00 for stop and danger (Warn = Danger in spirit, the ground a step apart). The variant is
@@ -374,6 +386,27 @@
         </Style>
 
         <!-- Button: name on top, a muted two-three word hint below (TextBlock.hint). -->
+        <!-- The bevel belongs to the face, so status fills, clickable paths, drop
+             guides and the layout of small controls keep their own semantics. -->
+        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #13FFFFFF, 0 1 2 0 #30000000"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #22FFFFFF, inset 0 0 0 14 #0C90BADA, 0 1 2 0 #40000000"/>
+        </Style>
+        <Style Selector="ToggleButton.switch:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 2 0 #30000000, inset 0 -2 0 0 #8073B3D0"/>
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 2 0 #46000000"/>
+        </Style>
+        <Style Selector="Button.crumb /template/ ContentPresenter#PART_ContentPresenter, Button.tabmenu /template/ ContentPresenter#PART_ContentPresenter, Button.star /template/ ContentPresenter#PART_ContentPresenter, Button.rootjump /template/ ContentPresenter#PART_ContentPresenter, Button:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="none"/>
+        </Style>
+        <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBorder}"/>
+        </Style>
+
         <Style Selector="Button">
             <Setter Property="MinHeight" Value="26"/>
             <Setter Property="Padding" Value="6,3"/>
@@ -382,7 +415,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
             <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftRim}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -392,11 +425,11 @@
         </Style>
         <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource QuasarRim}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
         <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Opacity" Value="0.7"/>
+            <Setter Property="Opacity" Value="0.94"/>
         </Style>
         <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
@@ -476,16 +509,46 @@
         <Style Selector="Window.vault Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Window.vault Button.warn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource BurnInk}"/>
         </Style>
-        <!-- A coloured button of the row of keys and of the column between the panels - run, warn, danger: no coloured
-             ground. It stands on the ground of a plain button, and its rim and its ink speak. The owner, 10.10.2026:
-             «Сними заливку у "опасных кнопок внизу", оставь только окантовки. В опасных кнопках в разделителях тоже»,
-             then «У зеленых кнопок внизу - тоже убираем заливку». After the styles of run, warn and danger: the later
-             style wins. -->
-        <Style Selector="Button.rimonly">
-            <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
+        <!-- The line shows the operation even without hover. Keep text, hints and
+             keyboard focus independent of the action colours. -->
+        <Style Selector="Button.action-copy:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #13FFFFFF, inset 0 -2 0 0 #50B58D, 0 1 2 0 #30000000"/>
         </Style>
-        <Style Selector="Button.rimonly:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
+        <Style Selector="Button.action-copy:not(:disabled):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionCopyHover}"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #22FFFFFF, inset 0 -2 0 0 #50B58D, 0 1 2 0 #40000000"/>
+        </Style>
+        <Style Selector="Button.action-copy:not(:disabled):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionCopyPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 3 0 #46000000"/>
+        </Style>
+        <Style Selector="Button.action-caution:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #13FFFFFF, inset 0 -2 0 0 #C79350, 0 1 2 0 #30000000"/>
+        </Style>
+        <Style Selector="Button.action-caution:not(:disabled):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionCautionHover}"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #22FFFFFF, inset 0 -2 0 0 #C79350, 0 1 2 0 #40000000"/>
+        </Style>
+        <Style Selector="Button.action-caution:not(:disabled):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionCautionPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 3 0 #46000000"/>
+        </Style>
+        <Style Selector="Button.action-danger:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #13FFFFFF, inset 0 -2 0 0 #D57774, 0 1 2 0 #30000000"/>
+        </Style>
+        <Style Selector="Button.action-danger:not(:disabled):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionDangerHover}"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 0 0 #22FFFFFF, inset 0 -2 0 0 #D57774, 0 1 2 0 #40000000"/>
+        </Style>
+        <Style Selector="Button.action-danger:not(:disabled):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ActionDangerPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="BoxShadow" Value="inset 0 1 3 0 #46000000"/>
         </Style>
         <Style Selector="TextBlock.hint">
             <Setter Property="FontSize" Value="{DynamicResource FontHint}"/>
@@ -538,7 +601,7 @@
             <Setter Property="FontSize" Value="{DynamicResource FontSwitch}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
             <Setter Property="Background" Value="{DynamicResource SwitchBg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource SwitchBorderRim}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -598,12 +661,12 @@
         </Style>
         <Style Selector="ToggleButton.switch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SwitchBg}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource QuasarRim}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         </Style>
         <Style Selector="ToggleButton.switch:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.switch:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SwitchOn}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource QuasarRim}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
         <!-- Choices in the archive windows: the picked one in amber, so a row
@@ -966,7 +1029,7 @@
             <Setter Property="Margin" Value="0"/>
         </Style>
         <!-- Restart and shut down: Burn Orange, the colour of what cannot be taken back. -->
-        <Style Selector="Button.tool.mid.danger Path.icon">
+        <Style Selector="Button.tool.mid.action-danger Path.icon">
             <Setter Property="Stroke" Value="{DynamicResource BurnInk}"/>
         </Style>
         <!-- The countdown before the computer or the screens change. -->

@@ -18,6 +18,21 @@ public sealed class FileRow : INotifyPropertyChanged
     public string Ext => IsDir ? "" : Path.GetExtension(Name).TrimStart('.').ToLowerInvariant();
 
     public string Display => Name;
+
+    // Comparison never marks an item for a transfer or deletion.
+    DiffRow? _comparison;
+    public DiffRow? Comparison
+    {
+        get => _comparison;
+        set
+        {
+            if (_comparison == value) return;
+            _comparison = value;
+            Changed(nameof(Comparison));
+            Changed(nameof(HasComparison));
+        }
+    }
+    public bool HasComparison => Comparison != null;
     /// <summary>The column РАЗМЕР: a file its size; a folder what Space counted, "…" while it counts, "?" when the count had no answer.</summary>
     public string SizeText => !IsDir ? Format.Size(Size) : _counting ? "…" : _counted >= 0 ? Format.Size(_counted) : _counted == NoAnswer ? "?" : "";
 

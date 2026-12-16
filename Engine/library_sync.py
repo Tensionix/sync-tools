@@ -866,9 +866,10 @@ def execute(args):
     plan_path = within(data, 'config/mirror.json')
     plan_before = tree_state(plan_path)
     plan = load_plan(plan_path)
-    only = {name.strip() for name in args.only.split(',') if name.strip()}
-    if args.only and not only:
+    names = [] if args.only is None else args.only.split(',')
+    if any(not name.strip() for name in names):
         raise SyncError('Empty -Only selection refused')
+    only = {name.strip() for name in names}
     transport = Transport(app, data, plan, args.rclone, args.ssh, args.catalog, args.hybrid_kex)
     print('INVENTORY: reading MAIN VPS repository catalog', flush=True)
     catalog = transport.catalog()
@@ -980,7 +981,7 @@ def main():
     parser.add_argument('--rclone', default='rclone')
     parser.add_argument('--ssh', default='ssh')
     parser.add_argument('--hybrid-kex', default='', help='Exact hybrid KEX allowlist from the selected client')
-    parser.add_argument('--only', default='')
+    parser.add_argument('--only')
     parser.add_argument('--what-if', action='store_true')
     parser.add_argument('--snapshot', help='Existing canonical archive with adjacent .sha256; no R2 download')
     parser.add_argument('--catalog', help='Offline test catalog with localPath repositories; requires --snapshot')

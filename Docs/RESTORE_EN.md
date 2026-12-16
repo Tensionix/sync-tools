@@ -2,14 +2,28 @@
 
 [Русский](RESTORE_RU.md) · [User guide](USER_GUIDE_EN.md)
 
+**Contents**
+
+- [Before formatting C:](#before-formatting-c)
+- [After the reinstall](#after-the-reinstall)
+  - [When no one can approve UAC](#when-no-one-can-approve-uac)
+  - [Standard restore](#standard-restore)
+- [Clean from DATA (MIRROR)](#clean-from-data-mirror)
+- [CLI](#cli)
+- [Checking the implementation](#checking-the-implementation)
+
 The program and the chosen DATA must survive outside the disk being formatted.
 Every machine uses its own DATA. The private SSHD keys in this folder identify
 the server; the client keys give the right to sign in to it.
 
+**Trusted SSHD networks.** Before running a full RESTORE, fill in `Tunnel\RemoteDesktop\config\trusted-networks.txt` in the selected DATA folder. List only your own IPv4 networks in CIDR notation, one per line. Use `/32` for a single host. Blank lines and comments after `#` are ignored. Check the list against your own network policy. The template `Tunnel\RemoteDesktop\config\trusted-networks.sample.txt` contains documentation examples only.
+
+A missing, empty or invalid list stops regular RESTORE and MIRROR before any profile or service changes. User profile only mode works without this file. Service checks and removal do not require the list.
+
 ## Before formatting C:
 
 On every machine update the program, choose its DATA and run
-**SETUP → SSHD** once, confirming UAC. This step saves the live pairs
+**SETUP → DETAILS → SSHD** once, confirming UAC. This step saves the live pairs
 `ProgramData\ssh\ssh_host_*` into `DATA\Tunnel\SSHD` together with a manifest.
 It also checks the pairs, tightens the ACL and sets up the incoming CLIENTS keys.
 Make sure the step finished successfully, then save the whole of DATA.
@@ -29,6 +43,20 @@ An incomplete `SSHD.pending-*` does not count as a saved identity.
    and the reasons for any failures. Press Enter when you finish reading.
    Use **SSH/SFTP** to repeat the connection check on the saved routes.
    Restart the window if you need to reload the profile.
+
+### When no one can approve UAC
+
+Choose **SETUP → RESTORE → User profile only · no UAC**. This mode adds missing files, preserves the existing SSH config, repairs paths, restores startup for a previously enabled SSH TUN and checks SSH/SFTP. It skips SSHD installation and configuration. Incoming connections still depend on the existing service. If it is missing, use **SETUP → DETAILS → SSHD** later with UAC approval.
+
+From PowerShell in the program folder, substitute your DATA path. Add `-Check` for a read-only preview.
+
+```powershell
+.\App\AudionPs.exe -NoProfile -File .\Engine\Scripts\Restore-Machine.ps1 -Root "D:\Audion Backup Laptop" -UserOnly -NoPause
+```
+
+`-UserOnly` cannot be combined with `-Mirror` or `-RestoreConfig`. Exit 0 means success, 2 means local steps finished but route checks had a problem, and 1 means recovery stopped. You can repeat SSH/SFTP separately.
+
+### Standard restore
 
 RESTORE installs a missing cloudflared when such routes exist,
 imports the keys, repairs lost paths and starts SSHD. The saved

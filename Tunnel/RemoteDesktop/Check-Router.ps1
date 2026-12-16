@@ -30,7 +30,7 @@
     Проверить домашний роутер.
 
 .EXAMPLE
-    .\Check-Router.ps1 -Address 192.168.2.1
+    .\Check-Router.ps1 -Address 192.0.2.1
     Проверить другой роутер — HOME или WORK.
 #>
 [CmdletBinding()]

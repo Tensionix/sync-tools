@@ -12,7 +12,7 @@
     Raise the tunnel in spite of a clash of networks: the owner knows what he wants.
 
 .EXAMPLE
-    .\Switch-Tunnel.ps1 -Root "E:\TOOLS\Audion Backup Laptop"
+    .\Switch-Tunnel.ps1 -Root "D:\Data\Audion Backup Example"
 #>
 [CmdletBinding()]
 param(

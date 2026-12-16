@@ -82,7 +82,7 @@ function Run-Case([string]$Case, [string]$Script, [string[]]$Arguments, [string]
 try {
     Put (Join-Path $fixtureApp 'Engine\BackupRclone.psm1') $module
     Put (Join-Path $fixtureApp 'Engine\empty.conf') ''
-    foreach ($name in 'Backup-AudionArchives.ps1') {
+    foreach ($name in 'Backup-AudionArchives.ps1','Sync-AudionBackup.ps1') {
         Put (Join-Path $fixtureApp ('Engine\Scripts\'+$name)) ([IO.File]::ReadAllText((Join-Path $AppRoot ('Engine\Scripts\'+$name))))
     }
     foreach ($case in 'rotate','partial','same-day','empty','list-fail','upload-fail','verify-fail','old-list-fail','wrong-file','null-entry','selected','keep-zero','kind-missing','foreign-file') {
@@ -118,6 +118,49 @@ try {
             Check (Test-Path (Join-Path $remote ($today+'\_archives_private_full\Beta_v2_Full.zip'))) 'comma-separated selection uploads both projects'
             Check (-not(Test-Path (Join-Path $remote ($today+'\_archives_private_full\Gamma_v2_Full.zip')))) 'selection does not upload other projects'
         }
+    }
+    foreach ($bad in '',',','Alpha,,Beta','Alpha,',' ,Alpha') {
+        $code = Run-Case 'empty-only' 'Sync-AudionBackup.ps1' @('-Root',$stand,'-Only',$bad,'-WhatIf')
+        Check ($code -ne 0 -and [IO.File]::ReadAllText($script:lastLog).Contains('Empty -Only selection refused')) 'empty -Only blocked by the wrapper'
+    }
+    $root = Join-Path $stand 'depth'
+    $release = Join-Path $root 'release'
+    $remote = Join-Path $root 'remote'
+    [void][IO.Directory]::CreateDirectory($remote)
+    $nested = Join-Path $release '_archives_private_full\unlisted\local.txt'
+    Put $nested 'local only'
+    Put (Join-Path $release '_archives_private_full\Alpha_v2_Full.zip') 'alpha'
+    $options = @('-ArchiveRoot',$release,'-Remote',$remote,'-Publish')
+    foreach ($bad in ' ','Alpha*') {
+        $code = Run-Case 'depth' 'Backup-AudionArchives.ps1' ($options + @('-ProjectName',$bad))
+        Check ($code -ne 0 -and !(Test-Path -LiteralPath (Join-Path $root 'calls.txt'))) 'no wildcard or empty selection'
+    }
+    $code = Run-Case 'depth' 'Backup-AudionArchives.ps1' $options
+    Check ($code -eq 0 -and (Test-Path -LiteralPath $nested) -and
+        (Test-Path -LiteralPath "$remote\$today\_archives_private_full\Alpha_v2_Full.zip") -and
+        !(Test-Path -LiteralPath "$remote\$today\_archives_private_full\unlisted\local.txt")) 'only reviewed depth is sent'
+    foreach ($case in 'rename-plan','rotate-plan','target-plan','status-publish') {
+        $root = Join-Path $stand $case
+        $release = Join-Path $root 'release'
+        $remote = Join-Path $root 'remote'
+        $archive = Join-Path $release '_archives_private_full\Alpha_v2_Full.zip'
+        Put $archive 'data'
+        Put (Join-Path $remote "$yesterday\_archives_private_full\Alpha_v1_Full.zip") 'old'
+        $options = @('-ArchiveRoot',$release,'-Remote',$remote)
+        $code = Run-Case $case 'Backup-AudionArchives.ps1' ($options + @('-Status','-ShowPlanId'))
+        $preview = [IO.File]::ReadAllText($script:lastLog)
+        Check ($code -eq 0 -and $preview -match '(?m)^Plan ID\s+:\s+([A-F0-9]{64})\r?$') 'private preview identifies the reviewed scope'
+        $expected = $Matches[1]
+        if ($case -eq 'rename-plan') { Rename-Item -LiteralPath $archive -NewName 'Beta_v2_Full.zip' }
+        if ($case -eq 'rotate-plan') { Put (Join-Path $remote '2001-01-02\_archives_private_full\Alpha_v1_Full.zip') 'old' }
+        if ($case -eq 'target-plan') {
+            $options[3] = Join-Path $root 'another'
+            Put (Join-Path $options[3] "$yesterday\_archives_private_full\Alpha_v1_Full.zip") 'old'
+        }
+        if ($case -eq 'status-publish') { $options += '-Status' }
+        $code = Run-Case $case 'Backup-AudionArchives.ps1' ($options + @('-Publish','-ExpectedPlan',$expected))
+        $calls = @(Get-Content (Join-Path $root 'calls.txt'))
+        Check ($code -ne 0 -and $calls -notcontains 'sync' -and $calls -notcontains 'delete') "$case stops before writing"
     }
     # SYNC ALL is tested with actual nested tar archives, Git repositories and
     # filesystem rollback in Test-LibrarySync.ps1, not a synthetic Python stub.

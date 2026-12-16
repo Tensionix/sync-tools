@@ -275,420 +275,406 @@ BUNDLED COMPONENTS
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-5ed09a1ca2a4
 
-39. Microsoft.NETCore.App.Runtime.win-x64
-   Version: 10.0.14
-   License: MIT
-   Source type: dotnet-package
-   Provider: Microsoft
-   Legal documents: L-cfc21f5e8bd6, L-c6926930d018
-
-40. Microsoft.NETCore.App.Runtime.win-x64
-   Version: 10.0.15
-   License: MIT
-   Source type: dotnet-package
-   Provider: Microsoft
-   Legal documents: L-cfc21f5e8bd6, L-c6926930d018
-
-41. Microsoft.PowerShell.Commands.Diagnostics
+39. Microsoft.PowerShell.Commands.Diagnostics
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-42. Microsoft.PowerShell.Commands.Management
+40. Microsoft.PowerShell.Commands.Management
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-43. Microsoft.PowerShell.Commands.Utility
+41. Microsoft.PowerShell.Commands.Utility
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-44. Microsoft.PowerShell.ConsoleHost
+42. Microsoft.PowerShell.ConsoleHost
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-45. Microsoft.PowerShell.CoreCLR.Eventing
+43. Microsoft.PowerShell.CoreCLR.Eventing
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-46. Microsoft.PowerShell.MarkdownRender
+44. Microsoft.PowerShell.MarkdownRender
    Version: 7.2.1
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-47. Microsoft.PowerShell.Native
+45. Microsoft.PowerShell.Native
    Version: 700.0.0
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-48. Microsoft.PowerShell.SDK
+46. Microsoft.PowerShell.SDK
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-49. Microsoft.PowerShell.Security
+47. Microsoft.PowerShell.Security
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-50. Microsoft.Security.Extensions
+48. Microsoft.Security.Extensions
    Version: 1.4.0
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-51. Microsoft.Win32.Registry.AccessControl
+49. Microsoft.Win32.Registry.AccessControl
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-52. Microsoft.Win32.SystemEvents
+50. Microsoft.Win32.SystemEvents
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-53. Microsoft.Windows.Compatibility
+51. Microsoft.Windows.Compatibility
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-5f1c08dad55c
 
-54. Microsoft.WSMan.Management
+52. Microsoft.WSMan.Management
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-55. Microsoft.WSMan.Runtime
+53. Microsoft.WSMan.Runtime
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-56. Newtonsoft.Json
+54. Newtonsoft.Json
    Version: 13.0.4
    License: MIT
    Source type: dotnet-package
    Provider: James Newton-King
    Legal documents: L-d7f83bbea326
 
-57. PeaZip
+55. PeaZip
    Version: present-in-release
    License: LGPL-3.0-or-later with bundled third-party components; see PeaZip notices
    Source type: optional-tool
    Provider: not recorded
    Legal documents: L-f97bc4bb9b7a, L-5d22484dddcb, L-605e9047a563 (supplied)
 
-58. rclone
+56. rclone
    Version: 1.76.1
    License: MIT
    Source type: optional-tool
    Provider: not recorded
    Legal documents: L-9266eae9c6a4
 
-59. runtime.native.System.Data.SqlClient.sni
+57. runtime.native.System.Data.SqlClient.sni
    Version: 4.4.0
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-43af03efb295
 
-60. runtime.win-x64.runtime.native.System.Data.SqlClient.sni
+58. runtime.win-x64.runtime.native.System.Data.SqlClient.sni
    Version: 4.4.0
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-52bd2f19fdfd
 
-61. Simple Icons
+59. Simple Icons
    Version: 16.32.0
    License: CC0-1.0 (Vivaldi icon: CC-BY-4.0); logos are trademarks of their owners
    Source type: embedded-asset
    Provider: Simple Icons Collaborators
    Legal documents: L-c4f8eec82e69
 
-62. SkiaSharp
+60. SkiaSharp
    Version: 3.119.4
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-4319f2fc2c63
 
-63. SkiaSharp.NativeAssets.Win32
+61. SkiaSharp.NativeAssets.Win32
    Version: 3.119.4
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-4319f2fc2c63, L-eb2375b37d75
 
-64. System.CodeDom
+62. System.CodeDom
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-65. System.ComponentModel.Composition
+63. System.ComponentModel.Composition
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-66. System.ComponentModel.Composition.Registration
+64. System.ComponentModel.Composition.Registration
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-67. System.Configuration.ConfigurationManager
+65. System.Configuration.ConfigurationManager
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-68. System.Data.Odbc
+66. System.Data.Odbc
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-69. System.Data.OleDb
+67. System.Data.OleDb
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-70. System.Data.SqlClient
+68. System.Data.SqlClient
    Version: 4.9.1
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-0d3ce3c026c1
 
-71. System.Diagnostics.EventLog
+69. System.Diagnostics.EventLog
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-72. System.Diagnostics.PerformanceCounter
+70. System.Diagnostics.PerformanceCounter
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-73. System.DirectoryServices
+71. System.DirectoryServices
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-74. System.DirectoryServices.AccountManagement
+72. System.DirectoryServices.AccountManagement
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-75. System.DirectoryServices.Protocols
+73. System.DirectoryServices.Protocols
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-76. System.Drawing.Common
+74. System.Drawing.Common
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-8750e8af0d78
 
-77. System.IO.Packaging
+75. System.IO.Packaging
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-78. System.IO.Ports
+76. System.IO.Ports
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-79. System.Management
+77. System.Management
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-80. System.Management.Automation
+78. System.Management.Automation
    Version: 7.6.6
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-882c3d656c34
 
-81. System.Net.Http.WinHttpHandler
+79. System.Net.Http.WinHttpHandler
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-82. System.Reflection.Context
+80. System.Reflection.Context
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-83. System.Runtime.Caching
+81. System.Runtime.Caching
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-84. System.Security.Cryptography.Pkcs
+82. System.Security.Cryptography.Pkcs
    Version: 10.0.13
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-85. System.Security.Cryptography.ProtectedData
+83. System.Security.Cryptography.ProtectedData
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-86. System.Security.Cryptography.Xml
+84. System.Security.Cryptography.Xml
    Version: 10.0.13
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-87. System.Security.Permissions
+85. System.Security.Permissions
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-88. System.ServiceModel.Http
+86. System.ServiceModel.Http
    Version: 10.0.652802
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-f6edb4d00a27
 
-89. System.ServiceModel.NetFramingBase
+87. System.ServiceModel.NetFramingBase
    Version: 10.0.652802
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-f6edb4d00a27
 
-90. System.ServiceModel.NetTcp
+88. System.ServiceModel.NetTcp
    Version: 10.0.652802
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-f6edb4d00a27
 
-91. System.ServiceModel.Primitives
+89. System.ServiceModel.Primitives
    Version: 10.0.652802
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-f6edb4d00a27
 
-92. System.ServiceModel.Syndication
+90. System.ServiceModel.Syndication
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-93. System.ServiceProcess.ServiceController
+91. System.ServiceProcess.ServiceController
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-94. System.Speech
+92. System.Speech
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-95. System.Web.Services.Description
+93. System.Web.Services.Description
    Version: 8.1.2
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-cfc21f5e8bd6, L-f6edb4d00a27
 
-96. System.Windows.Extensions
+94. System.Windows.Extensions
    Version: 10.0.5
    License: MIT
    Source type: dotnet-package
    Provider: Microsoft
    Legal documents: L-c6926930d018
 
-97. Tmds.DBus.Protocol
+95. Tmds.DBus.Protocol
    Version: 0.94.1
    License: MIT
    Source type: dotnet-package
    Provider: Tom Deseyn
    Legal documents: L-db2c46998b8b
 
-98. Windows Terminal
+96. Windows Terminal
    Version: bundled
    License: MIT
    Source type: portable-app
@@ -7657,7 +7643,7 @@ The pull request of icon removal must be submitted by the Simple Icons maintaine
 
 [L-c6926930d018] THIRD-PARTY-NOTICES.TXT
 SHA256: c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a
-Components: Microsoft.Bcl.AsyncInterfaces, Microsoft.NETCore.App.Runtime.win-x64, Microsoft.Win32.Registry.AccessControl, Microsoft.Win32.SystemEvents, System.CodeDom, System.ComponentModel.Composition, System.ComponentModel.Composition.Registration, System.Configuration.ConfigurationManager, System.Data.Odbc, System.Data.OleDb, System.Diagnostics.EventLog, System.Diagnostics.PerformanceCounter, System.DirectoryServices, System.DirectoryServices.AccountManagement, System.DirectoryServices.Protocols, System.IO.Packaging, System.IO.Ports, System.Management, System.Net.Http.WinHttpHandler, System.Reflection.Context, System.Runtime.Caching, System.Security.Cryptography.Pkcs, System.Security.Cryptography.ProtectedData, System.Security.Cryptography.Xml, System.Security.Permissions, System.ServiceModel.Syndication, System.ServiceProcess.ServiceController, System.Speech, System.Windows.Extensions
+Components: Microsoft.Bcl.AsyncInterfaces, Microsoft.Win32.Registry.AccessControl, Microsoft.Win32.SystemEvents, System.CodeDom, System.ComponentModel.Composition, System.ComponentModel.Composition.Registration, System.Configuration.ConfigurationManager, System.Data.Odbc, System.Data.OleDb, System.Diagnostics.EventLog, System.Diagnostics.PerformanceCounter, System.DirectoryServices, System.DirectoryServices.AccountManagement, System.DirectoryServices.Protocols, System.IO.Packaging, System.IO.Ports, System.Management, System.Net.Http.WinHttpHandler, System.Reflection.Context, System.Runtime.Caching, System.Security.Cryptography.Pkcs, System.Security.Cryptography.ProtectedData, System.Security.Cryptography.Xml, System.Security.Permissions, System.ServiceModel.Syndication, System.ServiceProcess.ServiceController, System.Speech, System.Windows.Extensions
 Captured from: nuget/Microsoft.Bcl.AsyncInterfaces/10.0.5/THIRD-PARTY-NOTICES.TXT
 --------------------------------------------------------------------------------
 .NET Runtime uses third-party libraries or other resources that may be

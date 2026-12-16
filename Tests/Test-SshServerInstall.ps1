@@ -36,7 +36,10 @@ function Start-Service { param($Name) Record-Event 'start';New-FixtureSsh }
 function Get-NetFirewallRule { param($Name,$DisplayName,$ErrorAction) }
 function Disable-NetFirewallRule { param($ErrorAction) Record-Event 'disable-default-firewall-mock' }
 function Remove-NetFirewallRule { param($DisplayName) Record-Event 'remove-firewall-mock' }
-function New-NetFirewallRule { param($DisplayName,$Direction,$Protocol,$LocalPort,$Action,$Profile,$RemoteAddress) Record-Event 'new-firewall-mock' }
+function New-NetFirewallRule { param($DisplayName,$Direction,$Protocol,$LocalPort,$Action,$Profile,$RemoteAddress)
+    if (($RemoteAddress -join ',') -ne '192.0.2.0/24,198.51.100.9/32') { throw 'Unexpected firewall scope' }
+    Record-Event 'new-firewall-mock'
+}
 function Start-Sleep { param($Seconds,$Milliseconds) }
 function icacls { Record-Event 'icacls-mock'; if($scenario -eq 'acl-failure'){$global:LASTEXITCODE=5;'synthetic ACL denied'}else{$global:LASTEXITCODE=0;'synthetic ACL success'} }
 function Invoke-RestMethod { throw 'FORBIDDEN network' }
@@ -64,6 +67,9 @@ foreach($case in @('new-install','running-empty','acl-failure','no-listener','no
     $scriptDir=Join-Path $app 'Tunnel\RemoteDesktop'
     New-Item -ItemType Directory -Path $scriptDir,(Join-Path $app 'Engine'),$data -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'Engine\DataRoot.ps1') -Destination (Join-Path $app 'Engine\DataRoot.ps1')
+    $policy = Join-Path $data 'Tunnel\RemoteDesktop\config\trusted-networks.txt'
+    [void][IO.Directory]::CreateDirectory((Split-Path $policy))
+    [IO.File]::WriteAllText($policy,'192.0.2.0/24, 198.51.100.9')
     # Service/firewall orchestration here; real-key recovery is tested separately.
     $identityStub = @'
 function Restore-AbkSshHostIdentity { param($DataRoot) Record-Event 'identity-before-install'; 'not-saved' }

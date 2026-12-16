@@ -43,14 +43,16 @@ public partial class MainWindow
     void ShowPage(string page, bool? open)
     {
         bool show = open ?? !(_settingsOpen && _page == page);
-        if (show) _page = page;
+        if (show) { _walk?.Cancel(); _page = page; }
         _settingsOpen = show;
         if (_settingsButton is not null) _settingsButton.IsChecked = _settingsOpen && _page == "settings";
         AboutButton.IsChecked = _settingsOpen && _page == "about";
         foreach (var (name, button) in _sectionButtons) button.IsChecked = !_settingsOpen && name == _section;
         LeftPanel.IsVisible = RightPanel.IsVisible = MidScroll.IsVisible = MidSplitter.IsVisible = !_settingsOpen;
         // The row of big buttons belongs to a section of work; over the settings it would promise actions on panels that are not there.
-        BarFrame.IsVisible = ActionRow.IsVisible = !_settingsOpen;
+        ActionRow.IsVisible = !_settingsOpen;
+        if (!_settingsOpen) ApplyButtonRow();
+        UpdateRibbon();
         SettingsHost.IsVisible = _settingsOpen;
         if (!_settingsOpen) _active.FocusList();
         else if (_page == "about") FillAbout();
@@ -209,6 +211,19 @@ public partial class MainWindow
         });
         Note("Прозрачность рисует сама Windows 11. Если эффекты прозрачности в системе выключены, окно остаётся сплошным.");
 
+        Open(right, "Полный путь");
+        Choice(new[]
+        {
+            (true, "ПОКАЗЫВАТЬ", "Щелчок по папке в строке пути открывает её."),
+            (false, "СКРЫВАТЬ", "Кнопки вставки и копирования пути останутся на панели."),
+        }, _settings.ShowFullPath, show =>
+        {
+            _settings.ShowFullPath = show;
+            LeftPanel.ShowFullPath(show);
+            RightPanel.ShowFullPath(show);
+            _settings.Save();
+        });
+
         // ---------------- sizes
         Open(right, "РАЗМЕРЫ");
         Choice(new[]
@@ -229,11 +244,13 @@ public partial class MainWindow
         Open(right, "НИЖНИЙ РЯД КНОПОК");
         Choice(new[]
         {
-            (false, "С ПОДПИСЯМИ", "Под каждой кнопкой ряда - строка в два-три слова."),
-            (true, "БЕЗ ПОДПИСЕЙ", "Без мелкой второй строки: остаются клавиша и действие, ряд ниже."),
-        }, _settings.HideHints, hide =>
+            ("auto", "АВТО", "Скрывать пояснения при переносе кнопок или на малой высоте окна."),
+            ("show", "С ПОДПИСЯМИ", "Под каждой кнопкой ряда - строка в два-три слова."),
+            ("hide", "БЕЗ ПОДПИСЕЙ", "Без мелкой второй строки: остаются клавиша и действие, ряд ниже."),
+        }, _settings.HideHints ? "hide" : _settings.AutoHints ? "auto" : "show", mode =>
         {
-            _settings.HideHints = hide;
+            _settings.HideHints = mode == "hide";
+            _settings.AutoHints = mode == "auto";
             _settings.Save();
             ApplyButtonRow();
         });
@@ -512,10 +529,33 @@ public partial class MainWindow
         _jobs.Enqueue(job);
     }
 
-    /// <summary>The bottom row with or without the small second line of its buttons.</summary>
+    const double CompactHeight = 620;
+
+    // Decide from the full captions every time. Measuring the already compact row would
+    // cause it to alternate between one and two lines around the wrapping threshold.
     void ApplyButtonRow()
     {
-        foreach (var button in ActionRow.Children.OfType<Button>())
-            if (button.Content is StackPanel { Children.Count: > 1 } stack) stack.Children[1].IsVisible = !_settings.HideHints;
+        if (_settingsOpen) return;
+        void ShowHints(bool show)
+        {
+            foreach (var button in ActionRow.Children.OfType<Button>())
+                if (button.Content is StackPanel { Children.Count: > 1 } stack)
+                    stack.Children[1].IsVisible = show;
+        }
+        if (_settings.HideHints || !_settings.AutoHints || Bounds.Height < CompactHeight)
+        {
+            ShowHints(!_settings.HideHints && !_settings.AutoHints);
+            return;
+        }
+        ShowHints(true);
+        var width = ActionHost.Bounds.Width;
+        if (width <= 0) return;
+        double required = 0;
+        foreach (var child in ActionRow.Children)
+        {
+            child.Measure(Size.Infinity);
+            required += child.DesiredSize.Width;
+        }
+        if (required > width + 0.5) ShowHints(false);
     }
 }

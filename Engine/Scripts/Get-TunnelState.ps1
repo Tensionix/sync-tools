@@ -15,7 +15,7 @@
                answer, "answered" is false.
 
 .EXAMPLE
-    .\Get-TunnelState.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Tunnel
+    .\Get-TunnelState.ps1 -Root "D:\Data\Audion Backup Example" -Tunnel
 #>
 [CmdletBinding()]
 param(
@@ -41,7 +41,7 @@ function Get-LocalAddresses {
         if ($card.OperationalStatus -ne 'Up') { continue }
         foreach ($one in $card.GetIPProperties().UnicastAddresses) {
             if ($one.Address.AddressFamily -ne 'InterNetwork') { continue }
-            $out += [pscustomobject]@{ IPAddress = $one.Address.ToString(); PrefixLength = [int]$one.PrefixLength }
+            $out += [pscustomobject]@{ Adapter = $card.Name; IPAddress = $one.Address.ToString(); PrefixLength = [int]$one.PrefixLength }
         }
     }
     return $out
@@ -64,7 +64,7 @@ if ($Tunnel) {
     $short = $service -replace '^(WireGuardTunnel|AmneziaWGTunnel)\$', ''
     $live = Get-Service -Name $service -ErrorAction SilentlyContinue
     $addresses = @(Get-LocalAddresses)
-    $inside = @($addresses | Where-Object { $_.IPAddress -like '172.16.*' })
+    $inside = @($addresses | Where-Object { $_.Adapter -eq $short })
     $confDir = Join-Path $data 'Tunnel\WG'
     $ready = @(Get-ChildItem -LiteralPath $confDir -Filter '*.conf' -ErrorAction SilentlyContinue |
         Where-Object { $_.BaseName -eq 'router-base-wg' -or $_.Name -like 'wg-srv_*' })
@@ -107,17 +107,10 @@ if ($Tunnel) {
     }
 
     # What the tunnel carries: a network a line; everything else goes past it.
-    $routes = @()
-    $routesFile = Join-Path $confDir 'routes.txt'
-    if (Test-Path -LiteralPath $routesFile) {
-        foreach ($line in (Get-Content -LiteralPath $routesFile)) {
-            foreach ($net in (($line -split '#')[0] -split '[\s,;]+')) { if ($net.Trim()) { $routes += $net.Trim() } }
-        }
-    }
-    if (-not $routes.Count) { $routes = @('192.168.10.0/24') }
-    $state.routes = @($routes)
+    try { $state.routes = @(Get-AbkNetworkList -DataRoot $data -Kind WG -DisplayOnly) }
+    catch { $state.invalidRoutes = $true }
     $state.local = @($addresses |
-        Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -notlike '172.16.6.*' } |
+        Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.Adapter -ne $short } |
         ForEach-Object { '{0}/{1}' -f $_.IPAddress, $_.PrefixLength })
     $state | ConvertTo-Json -Compress -Depth 4
     exit 0

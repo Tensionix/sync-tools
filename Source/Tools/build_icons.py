@@ -1,8 +1,8 @@
 """Builds Source/Icons.cs from the owner's icon sets - no icon of the window is drawn by hand.
 
-    E:\\TOOLS\\Lucide-Icons    signs of actions (ISC): strokes on a 24 grid
-    E:\\TOOLS\\Simple-Icons    brand marks (CC0): one filled path on a 24 grid, with the brand colour
-    E:\\TOOLS\\Devicons        brand marks Simple Icons dropped (MIT): the Mono set, filled paths
+    <TOOLS>\\Lucide-Icons    signs of actions (ISC): strokes on a 24 grid
+    <TOOLS>\\Simple-Icons    brand marks (CC0): one filled path on a 24 grid, with the brand colour
+    <TOOLS>\\Devicons        brand marks Simple Icons dropped (MIT): the Mono set, filled paths
 
 Run:  py -3.12 Source\\Tools\\build_icons.py [-Sets E:\\TOOLS]
 Add a name to LUCIDE, SIMPLE or DEVICONS below and run it again; Icons.cs is never edited by hand.

@@ -25,7 +25,7 @@
     Занимает минуту-другую на канал.
 
 .PARAMETER Path
-    Что читать на BASE для проверки. По умолчанию корень диска S:.
+    Что читать на BASE для проверки. Путь по умолчанию задаёт diagnostics.json в DATA.
 
 .EXAMPLE
     .\Check-Routes.ps1
@@ -38,7 +38,7 @@
 [CmdletBinding()]
 param(
     [switch]$Speed,
-    [string]$Path = '/S:',
+    [string]$Path,
     [string]$Router = 'router-base',
     # Папка данных этой машины: окно передаёт её каждому врапперу. Из неё
     # берутся адреса и доступы; журнал живёт в папке программы.
@@ -52,6 +52,15 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # SECOND VPS: адрес и имена хостов из targets.json.
 . (Join-Path $AppRoot 'Engine\Targets.ps1')
 $DataRoot = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
+$settingsFile = Join-Path $DataRoot 'Tunnel\RemoteDesktop\config\diagnostics.json'
+$settings = if ([IO.File]::Exists($settingsFile)) {
+    [IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json -ErrorAction Stop
+}
+if (!$Path) { $Path = if ($settings.directory) { [string]$settings.directory } else { '/' } }
+$speedDirectory = ([string]$settings.speedDirectory).TrimEnd('/')
+if ($Speed -and (!$speedDirectory.StartsWith('/') -or $speedDirectory -match '[\r\n]|(?:^|/)\.\.(?:/|$)')) {
+    throw 'Set speedDirectory in DATA\Tunnel\RemoteDesktop\config\diagnostics.json first.'
+}
 . (Join-Path $AppRoot 'Engine\OpenSshTools.ps1')
 $selectedSsh = Resolve-AbkOpenSsh -DataRoot $DataRoot
 $ssh = $selectedSsh.Ssh
@@ -164,13 +173,13 @@ if ($Speed -and $alive.Count) {
     $sample = Join-Path $env:TEMP ('abk-speed-{0}' -f (Get-Random))
     foreach ($route in $alive) {
         try {
-            $file = & $rclone lsjson ($route.Remote + '/S:/Releases/_archives_private_full') --config $config --no-modtime 2>$null |
+            $file = & $rclone lsjson ($route.Remote + $speedDirectory) --config $config --no-modtime 2>$null |
                     ConvertFrom-Json | Where-Object { $_.Size -gt 50MB } | Select-Object -First 1
             if (-not $file) { Say ('  {0,-10} нечего мерить' -f $route.Name); continue }
 
             Remove-Item $sample -Recurse -Force -ErrorAction SilentlyContinue
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            & $rclone copy ($route.Remote + '/S:/Releases/_archives_private_full/' + $file.Name) $sample `
+            & $rclone copy ($route.Remote + $speedDirectory + '/' + $file.Name) $sample `
                 --config $config --max-duration 25s 2>&1 | Out-Null
             $watch.Stop()
 

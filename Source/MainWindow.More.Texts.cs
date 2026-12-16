@@ -45,7 +45,7 @@ public partial class MainWindow
     const string TunHandshake = "рукопожатие: {0}";
     const string TunPeerAlive = "дальний конец {0}: отвечает за {1} мс";
     const string TunPeerSilent = "дальний конец {0}: молчит";
-    const string TunRoutesNote = "Через туннель пойдут только перечисленные сети, остальное - мимо. Целая подсеть забирается вся: если машина стоит в ней же, её принтеры и общие папки уедут в туннель. Тогда пишите отдельные адреса - 192.168.1.10/32.";
+    const string TunRoutesNote = "Через туннель пойдут только перечисленные сети, остальное - мимо. Целая подсеть забирается вся: если машина стоит в ней же, её принтеры и общие папки уедут в туннель. Тогда пишите отдельные адреса - 192.0.2.10/32.";
     const string TunHead = "Туннель до роутера BASE";
     const string TunUp = "ПОДНЯТЬ";
     const string TunUpNote = "Поставить службу и открыть маршрут в сеть BASE. Поднимать потом - кнопкой питания.";
@@ -57,7 +57,7 @@ public partial class MainWindow
     const string TunDownNote = "Убрать службу и её маршруты. Конфиг остаётся, поднять можно снова.";
     const string TunFileHead1 = "# Что этот туннель ведёт в себя: одна сеть на строку.";
     const string TunFileHead2 = "# Всё, чего здесь нет, идёт мимо туннеля - это и есть сплит-туннелинг.";
-    const string TunFileHead3 = "# Отдельная машина пишется с /32: 192.168.1.10/32";
+    const string TunFileHead3 = "# Отдельная машина пишется с /32: 192.0.2.10/32";
     const string TunRoutesSaid = "[туннель] в туннель ведут: {0}";
     // Hand
     const string HandNever = "не здоровались";

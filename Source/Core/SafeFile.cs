@@ -25,7 +25,7 @@ public static class SafeFile
     /// <summary>Problems met before the window could listen (reading at start).</summary>
     public static List<string> Pending { get; } = new();
 
-    static void Report(string text)
+    internal static void Report(string text)
     {
         Journal.Add("[НАСТРОЙКИ] " + text);
         if (Problem is { } listener) listener(text);

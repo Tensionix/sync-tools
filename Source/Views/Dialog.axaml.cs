@@ -42,7 +42,7 @@ public partial class Dialog : Window
     }
 
     public static async Task<string?> Ask(Window owner, string head, IEnumerable<string> lines,
-                                          string okText = "ДА", Tone tone = Tone.Plain, string? value = null, string? badge = null, bool secret = false)
+                                          string okText = "ДА", Tone tone = Tone.Plain, string? value = null, string? badge = null, bool secret = false, bool cautious = false, IReadOnlyList<string>? planRows = null)
     {
 #if DEBUG
         // A check without a mouse (MainWindow.Dev): the next question is answered by the script.
@@ -67,6 +67,20 @@ public partial class Dialog : Window
         }
         dialog.OkButton.Content = Core.Lang.T(okText);
         dialog.CancelButton.Content = Core.Lang.T(dialog.CancelButton.Content as string);
+        if (planRows is { Count: > 0 })
+        {
+            string show = Core.Lang.F("Весь список ({0})", planRows.Count);
+            dialog.PlanToggle.IsVisible = true;
+            dialog.PlanToggle.Content = show;
+            dialog.PlanToggle.Click += (_, _) =>
+            {
+                bool full = !dialog.PlanRows.IsVisible;
+                dialog.Overview.IsVisible = !full;
+                dialog.PlanRows.IsVisible = full;
+                dialog.PlanRows.ItemsSource = full ? planRows : null;
+                dialog.PlanToggle.Content = full ? Core.Lang.T("К сводке") : show;
+            };
+        }
         if (badge is not null)
         {
             // Burnt orange, in one badge: what is unusual about this run is
@@ -92,7 +106,8 @@ public partial class Dialog : Window
         }
         else
         {
-            dialog.Opened += (_, _) => dialog.OkButton.Focus();
+            dialog.OkButton.IsDefault = !cautious;
+            dialog.Opened += (_, _) => (cautious ? dialog.CancelButton : dialog.OkButton).Focus();
         }
         if (!owner.IsVisible && owner is IReveal hidden) hidden.Reveal();
         await dialog.ShowDialog(owner);

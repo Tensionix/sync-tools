@@ -1,6 +1,6 @@
 # Chat and command line
 
-[Русский](AGENT_RU.md) · [Agent instructions](https://github.com/Tensionix/sync-tools/blob/main/SKILL.md) · [Script reference](Agent/REFERENCE.md)
+[Русский](AGENT_RU.md) · Agent instructions in the program folder — `SKILL.md` · [Script reference](Agent/REFERENCE.md)
 
 ## Quick start
 
@@ -38,15 +38,19 @@ Window and network logs go to `DATA/logs`, and rclone cache to `DATA/._runtime`.
 
 Use absolute local paths. The destination is a parent folder. The first three commands target `home:Documents/Reports`. Separate remote path segments with `/`. Local copies and one remote endpoint are supported. Application and DATA folders are protected. Links, overlapping paths, whole bucket transfers and uploads to a bucket root are refused. R2 stores objects and may omit empty folders.
 
+Before writing, `copy`, `r2 upload` and `r2 download` check the names and actions in the plan again. A changed list stops the command with `error=conflict` and exit 3 even with `--overwrite`. Review a new plan. Both checks run within one command. A separate `--dry-run` does not reserve files, and content changes that leave names and actions unchanged can go undetected.
+
 `plan` gives rclone estimates of new, changed and matching files. Conflicts block transfer unless explicitly authorized with `--overwrite`. Extras remain. Verification reads the contents back, which can add time and traffic. `compare` checks one way and ignores destination extras. Without a common hash, preview may rely on size alone. Failed verification does not roll back writes. Check the destination before retrying. See the script reference for BISYNC, panel MIR and cloud sessions.
 
 ## Backups and updates
 
 `backup status` reads the latest BACKUP-CATALOG.json. `backup verify` checks archive and payload SHA-256, checkout HEADs, publication hashes and installed mirror refs, HEADs and fsck against the recorded scope. It cannot establish server freshness or detect every working tree edit.
 
-`sync all --dry-run` requests MAIN VPS inventory. `sync project "Folder name" --dry-run` also validates the selection. Omit `--dry-run` to apply. [MIR](SYNC_ALL_EN.md) replaces local edits and removes extras within managed folders. A selective run still verifies all inputs, installs the snapshot and replaces the shared catalog with a report for the selection. Requires Git, OpenSSH and Python 3.10+.
+`sync all --dry-run` requests MAIN VPS inventory. `sync project "Folder name" --dry-run` also validates the selection. Omit `--dry-run` to apply. [MIR](SYNC_ALL_EN.md) replaces local edits and removes extras within managed folders. A selective run still verifies all inputs, installs the snapshot and replaces the shared catalog with a report for the selection. Requires Git, OpenSSH and Python 3.10+. The `sync project` preview must contain exactly the requested project. A wider selection returns `invalid_inventory` before writing. A scope mismatch in the final receipt returns `invalid_catalog` after the job ran. Check `writeStarted` and DATA before retrying.
 
-`backup private "D:\Releases"` previews PRIVATE BACKUP. Add `--publish` only with explicit authorization. The existing job synchronizes today's archives, checks names and sizes and retains one snapshot when project coverage permits. Inspect `mayRemove` before writing and `removed` and `rotationWarning` afterwards.
+`backup private "D:\Releases"` previews PRIVATE BACKUP. Add `--publish` only with explicit authorization. The existing job synchronizes today's archives, checks names and sizes and retains one snapshot when project coverage permits. Inspect `mayRemove` before writing and `removed` and `rotationWarning` afterwards. A single `--publish` invocation rechecks its own plan before uploading. Separate calls are independent. The check covers archive names, sizes and modification times, path, date and snapshot list. It does not hash archive contents.
+
+For SFTP copies involving paths such as `machine:/S:/work`, a changed or lost root ID stops the transfer with `conflict` and exit code 3. If no ID was ever provided, path and plan checks still apply but cannot establish physical drive identity.
 
 ## Results
 

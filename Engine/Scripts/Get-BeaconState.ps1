@@ -15,7 +15,7 @@
     processes without SshLog are judged by their age.
 
 .EXAMPLE
-    .\Get-BeaconState.ps1 -Root "E:\TOOLS\Audion Backup Laptop"
+    .\Get-BeaconState.ps1 -Root "D:\Data\Audion Backup Example"
 #>
 [CmdletBinding()]
 param([string]$Root)

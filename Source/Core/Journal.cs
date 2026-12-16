@@ -95,6 +95,7 @@ public static class Journal
         (new Regex("no such host|server misbehaving", RegexOptions.IgnoreCase), "имя не разрешается"),
         (new Regex("didn't find section", RegexOptions.IgnoreCase), "нет такого маршрута в конфиге"),
         (new Regex("unauthorized_client|invalid_grant|couldn.t fetch token", RegexOptions.IgnoreCase), "нужен повторный вход"),
+        (new Regex("the system cannot find the drive specified|системе не удается найти указанный диск", RegexOptions.IgnoreCase), "Диск недоступен"),
         (new Regex("directory not found|no such file", RegexOptions.IgnoreCase), "папки нет"),
         (new Regex("Failed to create file system|couldn.t parse known_hosts", RegexOptions.IgnoreCase), "транспорт не собран - нажмите RCLONE.CONF"),
         (new Regex("permission denied|denied by", RegexOptions.IgnoreCase), "доступ закрыт"),

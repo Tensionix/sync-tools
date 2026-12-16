@@ -13,14 +13,16 @@ public enum SortKey { Name, Ext, Size, Date }
 public static class Listing
 {
     /// <summary>Rows, or null with the reason when the source gave no answer.</summary>
-    public sealed record Result(List<FileRow>? Rows, string Trouble, bool TimedOut);
+    public sealed record Result(List<FileRow>? Rows, string Trouble, bool TimedOut, PathGuard.FolderId? Folder = null, Rclone.Drive? Drive = null);
 
-    public static async Task<Result> Read(string key, string path, RowPalette palette, CancellationToken cancel)
+    public static async Task<Result> Read(Sources.Binding target, string path, RowPalette palette, CancellationToken cancel)
     {
-        var source = Sources.Get(key);
+        var source = target.Source;
         if (!source.IsRemote) return await Task.Run(() => ReadLocal(path, palette), cancel);
 
-        var (listed, answer) = await Rclone.List(Sources.RemotePath(key, path), cancel);
+        var drive = Rclone.Drive.Capture(target, path, cancel);
+        var (listed, answer) = await Rclone.List(target.Address(path), cancel);
+        var identity = await drive;
         if (listed is null)
             return new Result(null, Journal.ShortTrouble(answer.Errors, Lang.T(source.Label)), answer.TimedOut);
         var rows = listed.Select(item => new FileRow
@@ -28,7 +30,7 @@ public static class Listing
             Name = item.Name, IsDir = item.IsDir, Size = item.Size, Modified = item.Modified,
             Colour = palette.For(item.Name, item.IsDir, item.Modified),
         }).ToList();
-        return new Result(rows, "", false);
+        return new Result(rows, "", false, Drive: identity);
     }
 
     static Result ReadLocal(string path, RowPalette palette)
@@ -49,8 +51,10 @@ public static class Listing
                 }
                 return new Result(rows, "", false);
             }
+            var folder = PathGuard.Identify(path);
             var dir = new DirectoryInfo(path);
-            if (!dir.Exists) return new Result(null, Lang.F("{0}: папки нет", path), false);
+            // Enumerate directly. DirectoryInfo.Exists hides access errors and makes
+            // them indistinguishable from removed folders and disconnected media.
             foreach (var entry in dir.EnumerateFileSystemInfos())
             {
                 bool isDir = (entry.Attributes & FileAttributes.Directory) != 0;
@@ -59,11 +63,22 @@ public static class Listing
                 try { when = entry.LastWriteTime; if (!isDir) size = ((FileInfo)entry).Length; } catch { }
                 rows.Add(new FileRow { Name = entry.Name, IsDir = isDir, Size = size, Modified = when, Colour = palette.For(entry.Name, isDir, when) });
             }
-            return new Result(rows, "", false);
+            if (folder != PathGuard.Identify(path))
+                return new Result(null, Lang.T("Папка изменилась во время чтения. Повторите проверку."), false);
+            return new Result(rows, "", false, folder);
+        }
+        catch (DirectoryNotFoundException) when (path.Length >= 2 && path[1] == ':' &&
+            !Environment.GetLogicalDrives().Any(drive => char.ToUpperInvariant(drive[0]) == char.ToUpperInvariant(path[0])))
+        {
+            return new Result(null, Lang.T("Диск недоступен"), false);
+        }
+        catch (IOException ex) when (ex is DriveNotFoundException || (ex.HResult & 0xFFFF) is 15 or 21)
+        {
+            return new Result(null, Lang.T("Диск недоступен"), false);
         }
         catch (Exception ex)
         {
-            return new Result(null, $"{path}: {ex.Message}", false);
+            return new Result(null, ex.Message, false);
         }
     }
 
@@ -89,7 +104,7 @@ public static class Listing
     /// <summary>Free and total bytes of where a panel looks; null - the source does not tell.</summary>
     public static async Task<(long Free, long Total)?> Space(string key, string path, CancellationToken cancel)
     {
-        var source = Sources.Get(key);
+        if (!Sources.All.TryGetValue(key, out var source)) return null;
         if (!source.IsRemote)
         {
             if (path.Length == 0) return null;
@@ -109,7 +124,8 @@ public static class Listing
     /// <summary>The bytes of a whole folder: the disk itself for this machine, "rclone size" for a far one. Null - no answer.</summary>
     public static async Task<long?> FolderSize(string key, string path, CancellationToken cancel)
     {
-        if (!Sources.Get(key).IsRemote)
+        if (!Sources.All.TryGetValue(key, out var source)) return null;
+        if (!source.IsRemote)
             return await Task.Run<long?>(() =>
             {
                 try

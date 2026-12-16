@@ -34,7 +34,7 @@
     With -Spread or -Revoke: say where the work would go and stop.
 
 .EXAMPLE
-    .\Manage-ClientKeys.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Inventory -Lan base
+    .\Manage-ClientKeys.ps1 -Root "D:\Data\Audion Backup Example" -Inventory -Lan base
 #>
 [CmdletBinding()]
 param(

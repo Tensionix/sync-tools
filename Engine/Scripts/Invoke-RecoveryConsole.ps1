@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('Restore','Check')][string]$Operation,
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$ResultPath,
-    [ValidateSet('restore','mirror','routes')][string]$Mode = 'restore'
+    [ValidateSet('restore','mirror','routes','user')][string]$Mode = 'restore'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -17,6 +17,7 @@ try {
         '-Root', $Root, '-ResultPath', $ResultPath)
     if ($Operation -eq 'Restore' -and $Mode -eq 'mirror') { $arguments += '-Mirror' }
     if ($Operation -eq 'Restore' -and $Mode -eq 'routes') { $arguments += '-RestoreConfig' }
+    if ($Operation -eq 'Restore' -and $Mode -eq 'user') { $arguments += '-UserOnly' }
     $PSNativeCommandUseErrorActionPreference = $false
     & (Get-Process -Id $PID).Path @arguments
     $code = $LASTEXITCODE

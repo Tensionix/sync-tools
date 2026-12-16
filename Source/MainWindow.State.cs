@@ -108,7 +108,7 @@ public partial class MainWindow
             if (s.TryGetProperty("vpn", out var vpn) && vpn.ValueKind == JsonValueKind.Object)
             {
                 bool installed = Flag(vpn, "installed"), conf = Flag(vpn, "conf");
-                SetDot("DotVpn", installed ? "ok" : conf ? "warn" : "idle", Lang.F("WG BASE-ROUTER: {0}", VpnSaid(vpn)));
+                SetDot("DotVpn", installed ? "ok" : conf ? "warn" : "idle", Lang.F("BASE LAN: {0}", VpnSaid(vpn)));
                 PaintPower(Text(vpn, "power"));
             }
         }
@@ -195,7 +195,7 @@ public partial class MainWindow
         // The program registers no task: the line is written only where one of earlier versions is left.
         if (Flag(s, "task")) lines.Add(Lang.F("расписание: {0}", Lang.T("осталось задание прежних версий")));
 
-        lines.Add(Lang.F("sshd: {0} · WG BASE-ROUTER: {1}", SshdSaid(Text(s, "sshd")),
+        lines.Add(Lang.F("sshd: {0} · BASE LAN: {1}", SshdSaid(Text(s, "sshd")),
             s.TryGetProperty("vpn", out var vpn) && vpn.ValueKind == JsonValueKind.Object ? VpnSaid(vpn) : Lang.T("не установлен")));
 
         if (!s.TryGetProperty("tunnels", out var tunnels) || tunnels.ValueKind != JsonValueKind.Array || tunnels.GetArrayLength() == 0) return lines;
@@ -238,7 +238,7 @@ public partial class MainWindow
     /// <summary>
     /// The power button of the tunnel to the router of BASE: green while the tunnel is up, amber
     /// while its service stands but the tunnel is down, and off where no service is installed -
-    /// there is nothing to switch, WG BASE-ROUTER raises it first.
+    /// there is nothing to switch, BASE LAN raises it first.
     /// </summary>
     void PaintPower(string power)
     {

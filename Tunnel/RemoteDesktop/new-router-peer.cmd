@@ -6,7 +6,7 @@ rem The key pair is born here; the router only ever sees the public key.
 rem Run it once with -WhatIf to see the commands without changing anything:
 rem     new-router-peer.cmd -WhatIf
 rem Another machine or router:
-rem     new-router-peer.cmd -Name ROUTER 2 -Address 192.168.2.1
+rem     new-router-peer.cmd -Name ROUTER 2 -Address 192.0.2.1
 rem Comments are ASCII on purpose - cmd reads .cmd files in the OEM codepage
 rem and chokes on UTF-8 text before chcp has a chance to run.
 

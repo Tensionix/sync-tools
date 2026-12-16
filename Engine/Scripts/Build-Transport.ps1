@@ -25,7 +25,7 @@
     The name of this machine, as a hint for finding its key.
 
 .EXAMPLE
-    .\Build-Transport.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Account 0123abcd -Profile audion_r2
+    .\Build-Transport.ps1 -Root "D:\Data\Audion Backup Example" -Account 0123abcd -Profile audion_r2
 #>
 [CmdletBinding()]
 param(

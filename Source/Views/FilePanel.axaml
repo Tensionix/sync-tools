@@ -4,19 +4,44 @@
              x:Class="AudionSyncTools.Views.FilePanel"
              x:CompileBindings="False">
 
+    <UserControl.Styles>
+        <Style Selector="Border.reading">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
     <Border x:Name="Frame" Classes="frame">
         <Panel>
         <Border x:Name="FrameFill" Classes="framefill" IsVisible="False" IsHitTestVisible="False"/>
-        <Grid Margin="8" RowDefinitions="Auto,Auto,*,Auto">
-
-            <!-- Row 1: what the panel can show - the sources of the section: machines, buckets,
-                 folders of the data. In place of tabs: a panel remembers nothing, it shows a
-                 device. The row wraps (a section has up to ten); the tools of a panel - up,
-                 reload, the mask - live in the strip between the panels and act on the active one. -->
-            <views:FlowRow Grid.Row="0" x:Name="SourceRow" Margin="0,0,0,1"/>
-
-            <!-- Row 2: the path as crumbs; the first one is the source itself. -->
-            <Border Grid.Row="1" Classes="hsep">
+        <Grid Margin="8,4" RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <Grid x:Name="SourceHost" ColumnDefinitions="*,Auto">
+                <StackPanel x:Name="SourceRow" Orientation="Horizontal" ClipToBounds="True"/>
+                <Button Grid.Column="1" x:Name="MoreSources" Classes="tool" Margin="0" Height="22" MinHeight="22" ToolTip.Tip="Ещё">
+                    <Path Classes="icon" Tag="more-vertical"/>
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="FolderTabs" Orientation="Horizontal"/>
+                </ScrollViewer>
+                <StackPanel Grid.Column="1" x:Name="PathButtons" VerticalAlignment="Center" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">
+                    <Button x:Name="NewTabButton" Classes="tool" Margin="0" Height="22" MinHeight="22" ToolTip.Tip="Новая вкладка (Ctrl+T)">
+                        <Path Classes="icon" Tag="plus"/>
+                    </Button>
+                    <Button x:Name="PathPaste" Classes="tool" Margin="0" Height="22" MinHeight="22" ToolTip.Tip="Открыть путь из буфера (Ctrl — в новой вкладке)">
+                        <Path Classes="icon" Tag="clipboard-paste"/>
+                    </Button>
+                    <Button x:Name="PathCopy" Classes="tool" Margin="0" Height="22" MinHeight="22" ToolTip.Tip="Скопировать полный путь текущей папки">
+                        <Path Classes="icon" Tag="copy"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Border Grid.Row="2" x:Name="PathRow" Classes="hsep" Padding="0,2,0,1">
                 <Grid ColumnDefinitions="*,Auto">
                     <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="Crumbs" Orientation="Horizontal" VerticalAlignment="Center"/>
@@ -27,8 +52,8 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2" Classes="listbg"/>
-            <DataGrid Grid.Row="2" x:Name="List" Classes="panel" HorizontalScrollBarVisibility="Disabled">
+            <Border Grid.Row="3" Classes="listbg"/>
+            <DataGrid Grid.Row="3" x:Name="List" Classes="panel" HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
                     <!-- Narrow and always busy: a folder sign, or the orange mark dot once the row is marked. -->
                     <DataGridTemplateColumn Header="" Width="18" CanUserSort="False" CanUserResize="False">
@@ -44,7 +69,15 @@
                     <DataGridTemplateColumn Header="ИМЯ" Width="*" SortMemberPath="Name">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock Classes="name" Text="{Binding Display}" Foreground="{Binding Colour}" FontWeight="SemiBold"/>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Text="{Binding Comparison.Symbol}" IsVisible="{Binding HasComparison}"
+                                               ToolTip.Tip="{Binding Comparison.Detail}" FontWeight="Bold"
+                                               HorizontalAlignment="Center" Margin="2,0,4,0"
+                                               Classes.diff-left="{Binding Comparison.IsLeft}" Classes.diff-right="{Binding Comparison.IsRight}"
+                                               Classes.diff-warn="{Binding Comparison.Differs}" Classes.diff-error="{Binding Comparison.Failed}"
+                                               Classes.diff-ok="{Binding Comparison.Equal}" Classes.muted="{Binding Comparison.Unchecked}"/>
+                                    <TextBlock Grid.Column="1" Classes="name" Text="{Binding Display}" Foreground="{Binding Colour}" FontWeight="SemiBold"/>
+                                </Grid>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -66,7 +99,14 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <TextBlock Grid.Row="3" x:Name="Status" Classes="status" Margin="1,5,0,0" TextTrimming="CharacterEllipsis"/>
+            <StackPanel Grid.Row="3" x:Name="TabError" IsVisible="False" VerticalAlignment="Center" Margin="10,18,10,0" Spacing="6">
+                <TextBlock x:Name="TabProblem" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
+                    <Button x:Name="RetryTab" Classes="small" Content="Повторить"/>
+                    <Button x:Name="RootTab" Classes="small"/>
+                </StackPanel>
+            </StackPanel>
+            <TextBlock Grid.Row="4" x:Name="Status" Classes="status" Margin="1,2,0,0" TextTrimming="CharacterEllipsis"/>
         </Grid>
         </Panel>
     </Border>

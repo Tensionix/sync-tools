@@ -40,6 +40,14 @@ try {
     [AudionSyncTools.Core.DataRoot]::Name($source)
     [AudionSyncTools.Core.Sources]::Rebuild()
     Confirm-Result (![AudionSyncTools.Core.Sources]::PrivateTarget -and ![AudionSyncTools.Core.Sources]::All.ContainsKey('backup')) 'no cross-DATA fallback'
+    $other = Join-Path $lab 'bucket-selection'
+    [void][IO.Directory]::CreateDirectory("$other\config")
+    [IO.File]::WriteAllText("$other\config\mirror.json",'{"bucket":"r2:fixture-default"}')
+    [AudionSyncTools.Core.DataRoot]::Name($other)
+    [AudionSyncTools.Core.Sources]::Rebuild()
+    Confirm-Result ([AudionSyncTools.Core.Sources]::PrivateTarget -eq 'r2:fixture-default/Projects') 'missing alias uses mirror bucket'
+    [IO.File]::WriteAllText("$other\config\agent.json",'{"aliases":{"backup":"invalid"}}')
+    Confirm-Result (![AudionSyncTools.Core.Sources]::CurrentPrivateTarget()) 'invalid alias cannot redirect to default'
     $state = Invoke-Case @('status')
     Confirm-Result ($state.dataRoot -eq $data -and $state.aliases -contains 'inbox') 'DATA and aliases'
     $known = Invoke-Case @('r2','known')
@@ -56,7 +64,9 @@ try {
     $null = Invoke-Case @('copy',$source,$source) 'overlapping_paths'
     $null = Invoke-Case @('copy',$item,"$dest\..\bad") 'invalid_path'
     $null = Invoke-Case @('copy',$item,$dest,'--delete-after') 'unsupported_option'
-    $null = Invoke-Case @('sync','project','One,Two') 'invalid_project'
+    foreach ($name in 'One,Two','../Project','config','Tunnel/nested','Recovery','Project/') {
+        $null = Invoke-Case @('sync','project',$name) 'invalid_project'
+    }
     $null = Invoke-Case @('sync','all','--overwrite') 'unsupported_option'
     $null = Invoke-Case @('delete',$source) 'unknown_command'
     $plan = Invoke-Case @('copy',$source,'@inbox','--dry-run')
@@ -112,6 +122,42 @@ region = us-east-1
         [IO.File]::WriteAllText((Join-Path $config 'rclone.conf'),$settings)
         $env:RCLONE_CONFIG_R2_TYPE = 'local'
         $env:AWS_PROFILE = 'wrong-test-profile'
+        # Keep the actual launcher, argument parsing, exit codes and receipt reader.
+        # Only the inventory/sync worker is a fixture. No VPS request can leave it.
+        $kit = "$lab\kit"
+        foreach ($part in 'Runs','Engine\Scripts','Tools\rclone') { [void][IO.Directory]::CreateDirectory("$kit\$part") }
+        foreach ($file in 'Runs\agent.cmd','Engine\Agent.ps1','Engine\BackupRclone.psm1','Engine\DataRoot.ps1') {
+            Copy-Item -LiteralPath "$root\$file" -Destination "$kit\$file"
+        }
+        [IO.File]::WriteAllText("$kit\Tools\rclone\rclone.exe",'unused')
+        [IO.File]::WriteAllText("$kit\Engine\Scripts\Sync-AudionBackup.ps1",@'
+param([string]$Root,[string[]]$Only,[switch]$WhatIf,[switch]$NoPause)
+if ($WhatIf) {
+    $folders = if (!$Only -or $Only[0] -eq 'Wider') { 'Scope One','Other' } else { $Only }
+    Write-Host 'Discovered repositories: 2'
+    Write-Host ('Managed folders: ' + (ConvertTo-Json -InputObject @($folders) -Compress))
+    exit 0
+}
+[IO.File]::AppendAllText("$Root\writes.txt","run")
+if ($Only -and $Only[0] -eq 'Mismatch') { $Only = @('Other') }
+@{version=2;status='verified';snapshot=@{sha256=('a'*64);payloads=@{fake=1}}
+  selected=@($Only | Where-Object { $_ });mirrorsInstalled=(!$Only);mirrors=@();projects=@()} |
+    ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$Root\BACKUP-CATALOG.json"
+'@)
+        $runtime = New-Item -ItemType Junction -Path "$kit\App" -Target "$root\App"
+        $original = $cli
+        try {
+            $cli = "$kit\Runs\agent.cmd"
+            $plan = Invoke-Case @('sync','project','Scope One','--dry-run')
+            Confirm-Result ($plan.dryRun -and $plan.folders.Count -eq 1 -and $plan.folders[0] -ceq 'Scope One') 'project preview'
+            $null = Invoke-Case @('sync','project','Wider') 'invalid_inventory'
+            Confirm-Result (!(Test-Path -LiteralPath "$data\writes.txt")) 'no write on widened plan'
+            $single = Invoke-Case @('sync','project','Scope One')
+            Confirm-Result ($single.catalog.selected.Count -eq 1 -and $single.catalog.selected[0] -ceq 'Scope One' -and !$single.catalog.mirrorsInstalled) 'project receipt'
+            $null = Invoke-Case @('sync','project','Mismatch') 'invalid_catalog'
+            $all = Invoke-Case @('sync','all')
+            Confirm-Result ($all.catalog.mirrorsInstalled -and !$all.catalog.selected.Count) 'full sync receipt'
+        } finally { $cli = $original; $runtime.Delete() }
         $null = Invoke-Case @('r2','buckets')
         Confirm-Result (!$server.HasExited) 'isolated S3 listener'
         $null = Invoke-Case @('r2','upload',$item,'r2:test-bucket') 'remote_root_refused'

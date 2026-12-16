@@ -2,8 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $app = Split-Path -Parent $PSScriptRoot
 $issues = [Collections.Generic.List[string]]::new()
-$forbidden = '^(?:rclone\.conf|.*\.credentials(?:\.json)?|credentials\.json|auth\.json|clouds\.(?:key|conf)|known_hosts(?:_forgejo)?|authorized_keys|targets\.json|mirror\.json|agent\.json|\.env|.*\.pem|.*\.ppk|.*\.pfx|.*\.key|.*ed25519|id_rsa)(?:\.bak|\.old)?$'
+$forbidden = '^(?:diagnostics\.json|trusted-networks\.txt|routes\.txt|rclone\.conf|.*\.credentials(?:\.json)?|credentials\.json|auth\.json|clouds\.(?:key|conf)|known_hosts(?:_forgejo)?|authorized_keys|targets\.json|mirror\.json|agent\.json|\.env|.*\.pem|.*\.ppk|.*\.pfx|.*\.key|.*ed25519|id_rsa)(?:\.bak|\.old)?$'
 $checks = @{
+    machineNetwork='(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.(?:\d{1,3}|x|\*)(?![\d.])'
+    localRelease='(?i)/[a-z]:/Releases/_archives_private_'
     key='-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE KEY-----\s+[a-zA-Z0-9+/]{20,}'
     token='(?:gh[pousr]_[A-Za-z0-9]{28,}|github_pat_[\w]{38,}|(?:AKIA|ASIA)[A-Z0-9]{16}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{35,}|ya29\.[\w.-]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|[0-9]{8,12}:[A-Za-z0-9_-]{34,}|eyJ[A-Za-z0-9_-]{16,}\.eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{8,})'
     embedded='(?i)https?://[A-Za-z0-9_%@.-]+:[^\s@/]{4,}@|[a-f0-9]{32}\.r2\.cloudflarestorage\.com|(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+)\s+AAAA[A-Za-z0-9+/]{28,}'
@@ -26,6 +28,8 @@ function Test-ProgramTree([string]$dir) {
         $script:seen++
         $body = [IO.File]::ReadAllText($item.FullName)
         foreach ($rule in $checks.Keys) {
+            # Synthetic tests and generated .NET assembly versions are not machine addresses.
+            if ($rule -eq 'machineNetwork' -and $rel -match '^(Tests\\|GateClient\\(bin\\|obj\\|Checks\.cs$))') { continue }
             if ($body -cmatch $checks[$rule]) { $issues.Add("$rule $rel") }
         }
         if ($rel -eq 'config\profile.json') {

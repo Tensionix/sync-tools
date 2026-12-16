@@ -6,7 +6,7 @@
     What the ADDRESSES button of SETUP does once its table is filled in. The answers come as a
     JSON file (the window writes it, this script reads it and removes it):
 
-        { "rows":   { "base": { "label": "BASE", "address": "192.168.10.50", "user": "user", "port": "22" }, ... },
+        { "rows":   { "base": { "label": "BASE", "address": "192.0.2.50", "user": "user", "port": "22" }, ... },
           "second": { "sshHost": "second-vps", "sshHostCf": "second-vps-cf", "key": "second_vps_ed25519" },
           "server": { "cloudflaredHost": "<the name cloudflared goes to MAIN VPS by>" } }
 
@@ -24,7 +24,7 @@
     The JSON file with the answers. Removed once read.
 
 .EXAMPLE
-    .\Set-Targets.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -AnswerFile C:\Temp\answers.json
+    .\Set-Targets.ps1 -Root "D:\Data\Audion Backup Example" -AnswerFile C:\Temp\answers.json
 #>
 [CmdletBinding()]
 param(

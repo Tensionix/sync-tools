@@ -1,6 +1,6 @@
 {
   "schema": "audion.build_licenses.components.v1",
-  "generated_utc": "2026-12-14T02:53:22Z",
+  "generated_utc": "2026-12-16T11:35:12Z",
   "project_id": "audion-sync-tools",
   "project_name": "Audion Sync Tools",
   "scan_root": ".",
@@ -80,11 +80,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -124,11 +120,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -168,11 +160,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -212,11 +200,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -256,11 +240,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -300,11 +280,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -344,11 +320,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -388,11 +360,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -432,11 +400,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -476,11 +440,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -520,11 +480,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -564,11 +520,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -608,11 +560,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -652,11 +600,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
@@ -751,11 +695,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -801,11 +741,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -845,11 +781,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright (c) .NET Foundation and Contributors",
@@ -970,11 +902,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "",
@@ -1014,11 +942,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "",
@@ -1058,11 +982,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "",
@@ -1102,7 +1022,6 @@
       ],
       "metadata": {
         "embedded_in": [
-          "Source/Icons.Make.cs",
           "Source/Icons.cs"
         ],
         "embedding": "Icon outlines from lucide-static 1.48.0, redrawn or generated into the program's code. Icons derived from Feather are MIT (Cole Bemis), listed in the licence file."
@@ -1141,11 +1060,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Alexandre Mutel",
@@ -1246,11 +1161,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright 2021 © Nikita Tsukanov",
@@ -1290,11 +1201,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1334,11 +1241,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1378,11 +1281,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1422,11 +1321,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1520,11 +1415,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1563,11 +1454,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1606,11 +1493,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1649,11 +1532,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1709,104 +1588,6 @@
       "license_fingerprint": "432986ee6055f5426f9bac07fe6f999dc42f6bf908f1f0f49a16b93f790fe4e2"
     },
     {
-      "id": "nuget-microsoft.netcore.app.runtime.win-x64",
-      "name": "Microsoft.NETCore.App.Runtime.win-x64",
-      "normalized_name": "microsoft-netcore-app-runtime-win-x64",
-      "version": "10.0.14",
-      "license_summary": "MIT",
-      "license_expression": "MIT",
-      "linkage": "dynamic_library",
-      "source_kind": "dotnet-package",
-      "bundled": true,
-      "optional_runtime": false,
-      "provider": "Microsoft",
-      "artifact_sha256": "",
-      "artifact_path": "",
-      "obligation_class": "permissive",
-      "redistributable": true,
-      "source_reference": {
-        "type": "upstream_pin",
-        "url": "https://github.com/dotnet/dotnet",
-        "version": "10.0.14",
-        "commit": "0427b9abbead3fa64c6655eb4290c537397131fa"
-      },
-      "legal_documents": [
-        {
-          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
-          "display_name": "LICENSE.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.14/LICENSE.TXT",
-          "raw_size": 1139
-        },
-        {
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
-          "display_name": "THIRD-PARTY-NOTICES.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.14/THIRD-PARTY-NOTICES.TXT",
-          "raw_size": 78041
-        }
-      ],
-      "metadata": {
-        "deps": [
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json"
-        ],
-        "runtime_pack": true,
-        "copyright": "© Microsoft Corporation. All rights reserved.",
-        "nuget": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.14"
-      },
-      "license_fingerprint": "cedbe796343121b119bc022839827dadce16619abe9ae08ad9b3d65b240af93c"
-    },
-    {
-      "id": "nuget-microsoft.netcore.app.runtime.win-x64",
-      "name": "Microsoft.NETCore.App.Runtime.win-x64",
-      "normalized_name": "microsoft-netcore-app-runtime-win-x64",
-      "version": "10.0.15",
-      "license_summary": "MIT",
-      "license_expression": "MIT",
-      "linkage": "dynamic_library",
-      "source_kind": "dotnet-package",
-      "bundled": true,
-      "optional_runtime": false,
-      "provider": "Microsoft",
-      "artifact_sha256": "",
-      "artifact_path": "",
-      "obligation_class": "permissive",
-      "redistributable": true,
-      "source_reference": {
-        "type": "upstream_pin",
-        "url": "https://github.com/dotnet/dotnet",
-        "version": "10.0.15",
-        "commit": "8e0f8ed2312954727f8919d7d1c2f78b483b4ee7"
-      },
-      "legal_documents": [
-        {
-          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
-          "display_name": "LICENSE.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.15/LICENSE.TXT",
-          "raw_size": 1139
-        },
-        {
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
-          "display_name": "THIRD-PARTY-NOTICES.TXT",
-          "source_path": "nuget/Microsoft.NETCore.App.Runtime.win-x64/10.0.15/THIRD-PARTY-NOTICES.TXT",
-          "raw_size": 78041
-        }
-      ],
-      "metadata": {
-        "deps": [
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
-        ],
-        "runtime_pack": true,
-        "copyright": "© Microsoft Corporation. All rights reserved.",
-        "nuget": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.15"
-      },
-      "license_fingerprint": "cedbe796343121b119bc022839827dadce16619abe9ae08ad9b3d65b240af93c"
-    },
-    {
       "id": "nuget-microsoft.powershell.commands.diagnostics",
       "name": "Microsoft.PowerShell.Commands.Diagnostics",
       "normalized_name": "microsoft-powershell-commands-diagnostics",
@@ -1837,11 +1618,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1880,11 +1657,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1923,11 +1696,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -1966,11 +1735,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2009,11 +1774,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2052,11 +1813,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2095,11 +1852,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2138,11 +1891,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2181,11 +1930,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2224,11 +1969,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2268,11 +2009,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2312,11 +2049,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2356,11 +2089,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2399,11 +2128,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2442,11 +2167,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2486,11 +2207,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Copyright © James Newton-King 2008",
@@ -2683,11 +2400,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2726,11 +2439,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2808,11 +2517,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2858,11 +2563,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2902,11 +2603,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2946,11 +2643,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -2990,11 +2683,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3034,11 +2723,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3078,11 +2763,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3122,11 +2803,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3166,11 +2843,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3210,11 +2883,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3254,11 +2923,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3298,11 +2963,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3342,11 +3003,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3386,11 +3043,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3436,11 +3089,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3480,11 +3129,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3524,11 +3169,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3568,11 +3209,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3611,11 +3248,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3655,11 +3288,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3699,11 +3328,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3743,11 +3368,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3787,11 +3408,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3831,11 +3448,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3875,11 +3488,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3919,11 +3528,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -3969,11 +3574,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4019,11 +3620,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4069,11 +3666,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4119,11 +3712,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4163,11 +3752,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4207,11 +3792,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4251,11 +3832,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4301,11 +3878,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4345,11 +3918,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionPs.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionPs.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionPs.deps.json"
+          "App/AudionPs.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "© Microsoft Corporation. All rights reserved.",
@@ -4389,11 +3958,7 @@
       ],
       "metadata": {
         "deps": [
-          "App/AudionSyncTools.deps.json",
-          "Recovery/build-2.5.2-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-restore-result-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-setup-20261204/App/AudionSyncTools.deps.json",
-          "Recovery/build-before-terminal-setup-20261204/App/AudionSyncTools.deps.json"
+          "App/AudionSyncTools.deps.json"
         ],
         "runtime_pack": false,
         "copyright": "Tom Deseyn",

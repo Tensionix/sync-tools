@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
 using System.Text.Json.Serialization;
 
 namespace AudionSyncTools.Core;
@@ -31,6 +35,8 @@ public sealed class Settings
 
     // The window on the screen.
     public int FontStep { get; set; }
+    public bool RibbonPinned { get; set; }
+    public bool ShowFullPath { get; set; } = true;
     /// <summary>Sizes in exact bytes instead of KB, MB, GB.</summary>
     public bool ExactBytes { get; set; }
     /// <summary>The search window as it was left: x, y, width, height.</summary>
@@ -40,6 +46,8 @@ public sealed class Settings
     public List<MaskSet>? MaskSets { get; set; }
     /// <summary>The bottom row of buttons without the small second line.</summary>
     public bool HideHints { get; set; }
+    // HideHints from older settings still takes priority.
+    public bool AutoHints { get; set; } = true;
     /// <summary>The editor of F4: "" - Microsoft Edit, "micro", "notepad", or the path of one's own.</summary>
     public string Editor { get; set; } = "";
     /// <summary>What the dialogs of the archiver were left at: ALT+F5 and ALT+F9.</summary>
@@ -68,7 +76,41 @@ public sealed class Settings
 
     static string File_ => Path.Combine(Paths.Config, "gui-settings.json");
 
+    // Two copies of the installed window share the same file, including its .tmp
+    // and .bak. Protect the entire read/merge/replace, including startup recovery.
+    static T WithFile<T>(Func<T> action, T fallback)
+    {
+        try
+        {
+            var id = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(File_).ToUpperInvariant()));
+            using var guard = new Mutex(false, "AudionSyncTools.Settings." + Convert.ToHexString(id));
+            try
+            {
+                if (!guard.WaitOne(1500)) throw new IOException(Core.Lang.T("Файл настроек занят"));
+            }
+            catch (AbandonedMutexException) { } // We now own the lock. Read the last atomic replacement.
+            try { return action(); }
+            finally { guard.ReleaseMutex(); }
+        }
+        catch (Exception ex)
+        {
+            SafeFile.Report(Core.Lang.F("Ошибка настроек {0}: {1}", "gui-settings.json", ex.Message));
+            return fallback;
+        }
+    }
+
+    // Remember what this window saw. Only its changes belong to its next save.
+    JsonObject? _baseline;
+    JsonObject Snapshot() => JsonSerializer.SerializeToNode(this, Json)!.AsObject();
+
     public static Settings Load()
+    {
+        var settings = WithFile(Read, new Settings());
+        settings._baseline = settings.Snapshot();
+        return settings;
+    }
+
+    static Settings Read()
     {
         var own = SafeFile.Read<Settings>(File_, Json);
         if (own is not null) return own.Clean();
@@ -94,5 +136,27 @@ public sealed class Settings
         return this;
     }
 
-    public void Save() => SafeFile.Write(File_, JsonSerializer.Serialize(this, Json));
+    public void Save() => WithFile(() =>
+    {
+        var current = Snapshot();
+        JsonObject output = current;
+        if (_baseline is { } before && (File.Exists(File_) || File.Exists(File_ + ".bak")))
+        {
+            if (JsonNode.DeepEquals(before, current) && File.Exists(File_)) return true;
+            // Do not turn a sharing violation into a settings reset. Only Load repairs broken files.
+            var path = File.Exists(File_) ? File_ : File_ + ".bak";
+            output = (JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json)
+                ?? throw new JsonException()).Clean().Snapshot();
+            foreach (var (key, value) in current)
+                if (!before.ContainsKey(key) || !JsonNode.DeepEquals(before[key], value))
+                    output[key] = value?.DeepClone();
+            // MaskSets and BisyncPairs disappear from JSON after migration to DATA.
+            foreach (var (key, _) in before)
+                if (!current.ContainsKey(key)) output.Remove(key);
+        }
+        if (!SafeFile.Write(File_, output.ToJsonString(Json))) return false;
+        // Never adopt another window's values as our baseline: we still display our own.
+        _baseline = current;
+        return true;
+    }, false);
 }

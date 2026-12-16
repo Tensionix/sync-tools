@@ -15,6 +15,7 @@ public partial class MainWindow
     sealed record RecoveryReport(string? Stage, bool SshdSkipped, string? Issue, RouteResult[]? Routes);
 
     bool _restoring;
+    bool _userRestore;
     int? _restoreExit;
     RecoveryReport? _restoreReport;
     bool _checking;
@@ -86,12 +87,14 @@ public partial class MainWindow
         if (!CanStartRecovery()) return;
         var choice = await ChoiceDialog.Ask(this, "RESTORE", new[]
         {
-            new Choice("mirror", "Начисто из DATA (MIRROR)", "После переустановки: C: ровно как в DATA, лишнее - в DATA\\Recovery. Ждёт UAC, вход в Access и пароли роутеров"),
-            new Choice("restore", "Восстановить эту машину", "Существующий SSH config сохранить"),
+            new Choice("restore", "Восстановить эту машину", "Сохранить SSH config и настроить SSHD. Может потребоваться UAC."),
+            new Choice("user", "Без UAC · только профиль", "Сохранить SSH config, оставить службу SSHD без изменений и проверить SSH/SFTP."),
             new Choice("routes", "Восстановить и заменить SSH config", "Маршруты из DATA; прежний config сохранить одной копией"),
+            new Choice("mirror", "Начисто из DATA (MIRROR)", "После переустановки: C: ровно как в DATA, лишнее - в DATA\\Recovery. Ждёт UAC, вход в Access и пароли роутеров"),
         });
         if (choice is null || !CanStartRecovery()) return;
         ClearRecoveryResult();
+        _userRestore = choice == "user";
         _restoring = true;
         PaintRecoveryResult();
         try
@@ -144,7 +147,17 @@ public partial class MainWindow
     void UpdateRecoveryButtons()
     {
         bool busy = RecoveryBusy;
-        if (_barButtons.TryGetValue("SetupDataFolderButton", out var data)) data.IsEnabled = !busy;
+        if (_barButtons.TryGetValue("SetupDataFolderButton", out var data))
+        {
+            data.IsEnabled = !busy;
+            if (data.Content is StackPanel { Children.Count: > 1 } stack && stack.Children[1] is TextBlock hint)
+            {
+                hint.MaxWidth = 160;
+                hint.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+                hint.Text = RestoreDataSelected ? DataRoot.Profile : Lang.T("не выбрана");
+            }
+            if (RestoreDataSelected) ToolTip.SetTip(data, DataRoot.Path_);
+        }
         bool ready = !busy && RestoreDataSelected;
         if (_barButtons.TryGetValue("SetupRestoreButton", out var restore)) restore.IsEnabled = ready;
         if (_barButtons.TryGetValue("SetupRouteCheckButton", out var check)) check.IsEnabled = ready;
@@ -162,6 +175,7 @@ public partial class MainWindow
     string DescribeRestore() => _restoring ? Lang.T("RESTORE выполняется…") : _restoreExit switch
     {
         null => "",
+        0 or 2 when _userRestore && _restoreReport?.SshdSkipped == true => Lang.T("Профиль восстановлен. SSHD без изменений."),
         0 or 2 when _restoreReport?.SshdSkipped == true => Lang.T("SSHD пропущен. Запусти SSHD с правами администратора."),
         0 or 2 => Lang.T("Локальные шаги RESTORE завершены."),
         _ => RestoreStage(_restoreReport?.Stage) is { } stage

@@ -1,4 +1,195 @@
 {
+  "Заполни все четыре числа адреса или убери строку.": {"en": "Fill in all four parts of the address or remove the row."},
+  "Ошибка в routes.txt. Исправь файл в DATA или задай сети заново.": {"en": "Invalid routes.txt. Fix the file in DATA or enter the networks again."},
+  "BASE LAN требует хотя бы одну сеть в выбранной DATA.": {"en": "BASE LAN requires at least one network in the selected DATA folder."},
+  "СВЕРИТЬ": {"en": "REFRESH"},
+  "Локальный реестр · роутер не проверен": {"en": "Local registry · router not checked"},
+  "Сверка {0} с назад · расхождений {1} · неизвестных устройств {2}": {"en": "Checked {0} s ago · discrepancies {1} · unknown devices {2}"},
+  "Устарело": {"en": "Stale"},
+  "Реестр": {"en": "Registry"},
+  "Роутер": {"en": "Router"},
+  "Рукопожатие": {"en": "Handshake"},
+  "Изоляция · отметка владельца от {0}": {"en": "Isolation · marked by owner on {0}"},
+  "Изоляция · дата ручной проверки неизвестна": {"en": "Isolation · manual check date unknown"},
+  "Отозвано": {"en": "Revoked"},
+  "Не завершено": {"en": "Incomplete"},
+  "Есть в настройках": {"en": "Configured"},
+  "Нет записи": {"en": "Absent"},
+  "Запись пропала": {"en": "Missing"},
+  "Запись осталась": {"en": "Unexpected entry"},
+  "Адрес не совпал": {"en": "Address mismatch"},
+  "Только в интерфейсе": {"en": "Runtime only"},
+  "Параметры шлюза изменились. Проверь интерфейс, сеть, ключ и порт.": {"en": "Gateway settings changed. Check the interface, network, key and port."},
+  "Отзыв не подтверждён. Проверь роутер и повтори сверку.": {"en": "Revocation unconfirmed. Check the router and refresh."},
+  "Нажми СВЕРИТЬ для проверки роутера без изменения доступа.": {"en": "REFRESH compares the registry with the router without changing access."},
+  "Проверь расхождения на шлюзе. Неизвестные устройства не удаляются.": {"en": "Review discrepancies on the gateway. Unknown devices are left untouched."},
+  "Реестр совпадает с ответом роутера. Рукопожатие не подтверждает изоляцию.": {"en": "Registry matches the router response. A handshake cannot confirm isolation."},
+  "Запись уже отозвана. Проверь её на роутере вручную.": {"en": "Already revoked. Check this entry on the router manually."},
+  "Сравнить обе папки с подпапками (Shift+F2). Содержимое проверяется отдельно.": {"en": "Compare both folders and subfolders (Shift+F2). Checking contents is optional."},
+  "Только слева": {"en": "Left only"},
+  "Только справа": {"en": "Right only"},
+  "Различаются": {"en": "Different"},
+  "Совпадают": {"en": "Match"},
+  "Ошибка": {"en": "Error"},
+  "Не проверено": {"en": "Unchecked"},
+  "Папка": {"en": "Folder"},
+  "Не удалось прочитать обе папки полностью.": {"en": "Could not read both folders completely."},
+  "Состав папок изменился. Повторите сравнение.": {"en": "The folders changed. Compare again."},
+  "Слева нет такого пути": {"en": "Path absent on the left"},
+  "Справа нет такого пути": {"en": "Path absent on the right"},
+  "Файл и папка": {"en": "File versus folder"},
+  "Структура папок совпадает": {"en": "Matching folder structure"},
+  "Содержимое совпадает": {"en": "Contents match"},
+  "Разный размер": {"en": "Different sizes"},
+  "Разное содержимое": {"en": "Different contents"},
+  "Нет подтверждения проверки": {"en": "Content check inconclusive"},
+  "Размер неизвестен": {"en": "Unknown size"},
+  "Дата неизвестна": {"en": "Unknown date"},
+  "Разная дата, содержимое не проверено": {"en": "Different timestamps, contents unchecked"},
+  "Размер и дата совпали, содержимое не проверено": {"en": "Matching size and timestamp, contents unchecked"},
+  "По вложенным путям": {"en": "Based on descendants"},
+  "Сравнение папок": {"en": "Compare folders"},
+  "Скрыть совпадения": {"en": "Hide matches"},
+  "СВЕРИТЬ БАЙТЫ": {"en": "CHECK CONTENTS"},
+  "Результат": {"en": "Result"},
+  "Относительный путь": {"en": "Relative path"},
+  "Слева": {"en": "Left"},
+  "Справа": {"en": "Right"},
+  "Нет строк для показа": {"en": "No rows to display"},
+  "Сверяю содержимое…": {"en": "Checking contents\u2026"},
+  "Сравниваю папки…": {"en": "Comparing folders\u2026"},
+  "Esc — остановить сравнение": {"en": "Esc stops the comparison"},
+  "Путей {0} · различий {1} · не проверено {2} · ошибок {3}": {"en": "Paths {0} \u00b7 different {1} \u00b7 unchecked {2} \u00b7 errors {3}"},
+  "Проверка содержимого завершена.": {"en": "Content check complete."},
+  "Все подпапки. Сверка байтов читает файлы, в том числе по сети.": {"en": "All subfolders. Checking contents reads files, including over the network."},
+  "Ошибка сравнения": {"en": "Comparison failed"},
+  "Откройте две папки для сравнения.": {"en": "Open two folders to compare."},
+  "Весь список ({0})": {"en": "Full list ({0})"},
+  "К сводке": {"en": "Back to summary"},
+  "Удаление": {"en": "Delete"},
+  "Замена": {"en": "Replace"},
+  "Копирование": {"en": "Copy"},
+  "Возможна замена": {"en": "May replace"},
+  "Создание папки": {"en": "Create folder"},
+  "Свойства папки": {"en": "Folder properties"},
+  "Источник": {"en": "Source"},
+  "Не удалось проверить весь план. Запись отменена.": {"en": "Could not verify the full plan. No write started."},
+  "Состав изменился: {0}. Обновите папку.": {"en": "Contents changed: {0}. Refresh the folder."},
+  "Файл и папка с одним именем: {0}. Запись отменена.": {"en": "A file and folder share a name: {0}. No write started."},
+  "К передаче: {0} файл. · {1}": {"en": "To transfer: {0} files · {1}"},
+  "В области: {0} файл. · {1} папок · {2}": {"en": "In scope: {0} files · {1} folders · {2}"},
+  "Совпадения имён, возможна замена ({0}): {1}": {"en": "Matching names, possible replacement ({0}): {1}"},
+  "Удаления ({0}): {1}": {"en": "Deletions ({0}): {1}"},
+  "Другие изменения ({0}): {1}": {"en": "Other changes ({0}): {1}"},
+  "По плану удалений нет.": {"en": "No deletions planned."},
+  "План устарел ({0}). Проверьте изменения и подтвердите заново.": {"en": "Plan changed ({0}). Review the changes and confirm again."},
+  "Проверяю план… Esc — отменить": {"en": "Checking the plan… Esc to cancel"},
+  "Проверка отменена. Запись не начата.": {"en": "Check cancelled. No write started."},
+  "ПЕРЕНЕСТИ С ЗАМЕНОЙ": {"en": "MOVE AND REPLACE"},
+  "КОПИРОВАТЬ С ЗАМЕНОЙ": {"en": "COPY AND REPLACE"},
+  "COPY С ЗАМЕНОЙ": {"en": "COPY AND REPLACE"},
+  "Область: ": {"en": "Scope: "},
+  "Первый запуск объединяет обе папки. При конфликте приоритет у первой.": {"en": "The first run merges both folders. The first takes precedence in a conflict."},
+  "Изменения и удаления передаются в обе стороны. Проверяется вся пара.": {"en": "Changes and deletions propagate both ways across the entire pair."},
+  "Лишние файлы сохраняются. Отличающиеся файлы могут быть заменены, даже если они новее.": {"en": "Extra files are kept. Different files can be replaced even when newer."},
+  "Синхронизировать в обе стороны?": {"en": "Synchronize both ways?"},
+  "Итог заданий · выполнено {0} · пропущено {1} · ошибки {2} · прервано {3}": {"en": "Job results · completed {0} · skipped {1} · errors {2} · interrupted {3}"},
+  "Маршрут: {0} · {1}": {"en": "Route: {0} · {1}"},
+  "напрямую": {"en": "direct"},
+  "ручной выбор": {"en": "manual selection"},
+  "АВТО · проба ещё не завершена": {"en": "AUTO · probe pending"},
+  "АВТО · прямой адрес ответил": {"en": "AUTO · direct address responded"},
+  "АВТО · единственный доступный вариант по результатам пробы": {"en": "AUTO · only candidate after probing"},
+  "АВТО · по задержке и приоритету доступных маршрутов": {"en": "AUTO · selected by latency and route priority"},
+  "АВТО · резервный маршрут без подтверждения": {"en": "AUTO · unconfirmed fallback route"},
+  "Чтение отменено": {"en": "Read cancelled"},
+  "Чтение папки · Esc для отмены": {"en": "Reading folder · Esc to cancel"},
+  "Подключение изменилось. Проверьте путь.": {"en": "Connection changed. Check the path."},
+  "[окно] нет ответа по маршруту {0}": {"en": "[window] no reply on route {0}"},
+  "Папка изменилась во время чтения. Повторите проверку.": {"en": "Folder changed while reading. Try again."},
+  "Подключение {0} или маршрут изменились. Проверьте путь и повторите операцию.": {"en": "Connection {0} or its route changed. Check the path and repeat the operation."},
+  "Не удалось подтвердить диск и папку {0}. Откройте папку заново.": {"en": "Could not verify the drive and folder {0}. Reopen the folder."},
+  "Сначала перечитайте папку (Ctrl+R).": {"en": "Read the folder again first (Ctrl+R)."},
+  "Источник или маршрут изменился. Повторите операцию.": {"en": "Source or route changed. Repeat the operation."},
+  "Скрывать пояснения при переносе кнопок или на малой высоте окна.": {"en": "Hide hints when the buttons wrap or the window is short."},
+  "Показать или скрыть команды раздела (Ctrl+F1).": {"en": "Show or hide section commands (Ctrl+F1)."},
+  "КОМАНДЫ": {"en": "COMMANDS"},
+  "Оставлять ленту открытой в REMOTE и TUNNEL.": {"en": "Keep the ribbon open in REMOTE and TUNNEL."},
+  "Терминалы машин и роутеров": {"en": "Machine and router terminals"},
+  "Выбрать общий маршрут": {"en": "Choose a common route"},
+  "Нет целей. Укажи адреса в SETUP.": {"en": "No targets. Add addresses in SETUP."},
+  "МАРШРУТЫ": {"en": "ROUTES"},
+  "Ещё": {"en": "More"},
+  "Новая вкладка (Ctrl+T)": {"en": "New tab (Ctrl+T)"},
+  "Открыть путь из буфера (Ctrl — в новой вкладке)": {"en": "Open clipboard path (Ctrl for a new tab)"},
+  "Повторить": {"en": "Retry"},
+  "Диски": {"en": "Drives"},
+  "Корень": {"en": "Root"},
+  "Терминал": {"en": "Terminal"},
+  "К дискам": {"en": "Go to drives"},
+  "К корню": {"en": "Go to root"},
+  "Папка прочитана": {"en": "Folder read successfully"},
+  "Нет проверки": {"en": "Not checked"},
+  "Закрыть вкладку": {"en": "Close tab"},
+  "Источник недоступен": {"en": "Source unavailable"},
+  "Диск недоступен": {"en": "Drive unavailable"},
+  "Полный путь": {"en": "Full path"},
+  "Показывать полный путь": {"en": "Show full path"},
+  "СКРЫВАТЬ": {"en": "HIDE"},
+  "ПОКАЗЫВАТЬ": {"en": "SHOW"},
+  "Щелчок по папке в строке пути открывает её.": {"en": "Click any folder in the path to open it."},
+  "Кнопки вставки и копирования пути останутся на панели.": {"en": "Paste and copy path buttons stay on the panel."},
+  "Скопировать полный путь текущей папки": {"en": "Copy the full path of the current folder"},
+  "Открыть путь из буфера в этой панели": {"en": "Open the clipboard path in this panel"},
+  "Буфер обмена недоступен": {"en": "Clipboard unavailable"},
+  "Папка не выбрана": {"en": "No folder selected"},
+  "Нужен путь к папке или файлу на выбранном источнике": {"en": "Enter a folder or file path on the selected source"},
+  "Путь недоступен": {"en": "Path unavailable"},
+ "Устройство": {"en": "Device"},
+ "Состояние": {"en": "State"},
+ "Доступ": {"en": "Access"},
+ "Ответ шлюза": {"en": "Handshake"},
+ "Подожди немного…": {"en": "Please wait…"},
+ "Нужен проверенный отдельный шлюз /24. Сначала отзови прежние разрешения.": {"en": "Use a verified separate /24 gateway. Revoke existing grants first."},
+ "Проверь ROUTER PASS, адрес и отдельный интерфейс WireGuard.": {"en": "Check ROUTER PASS, address and the dedicated WireGuard interface."},
+ "Заявка повреждена, изменилась или уже использована.": {"en": "Invalid, modified or previously used request."},
+ "Выбери уникальное имя длиной до 32 символов.": {"en": "Choose a unique name up to 32 characters."},
+ "Запись не подтверждена. Обнови список и проверь роутер.": {"en": "Write unconfirmed. Refresh and check the router."},
+ "Проверь адреса и состояние устройств на шлюзе.": {"en": "Check addresses and device state on the gateway."},
+ "Проверь папку данных, выбор устройства и файл назначения.": {"en": "Check DATA, the device and the output file."},
+ "Клиент сохранён без профиля и ключей.": {"en": "Client saved without profiles or keys."},
+ "Сверь код заявки с отправителем по телефону.": {"en": "Verify the request code with the sender by phone."},
+ "Только интернет. Без срока. Доступ можно отозвать.": {"en": "Internet only. No expiration. You can revoke access."},
+ "Имя устройства": {"en": "Device name"},
+ "На связи": {"en": "Online"},
+ "Разрешено": {"en": "Allowed"},
+ "Пауза": {"en": "Paused"},
+ "Проверить": {"en": "Review"},
+ "Интернет": {"en": "Internet"},
+ " с назад": {"en": " s ago"},
+ "Сначала настрой отдельный шлюз и проверь изоляцию от домашней сети.": {"en": "Set up a separate gateway and verify home network isolation first."},
+ "ОБНОВИТЬ запрашивает время последнего рукопожатия у роутера.": {"en": "REFRESH reads the latest handshake age from the router."},
+ "Сверь код ответа с получателем": {"en": "Verify the reply code with the recipient"},
+ "Повторить через ОТВЕТ": {"en": "Retry with REPLY"},
+ "Нет подтверждения операции. Нажми СВЕРИТЬ для проверки.": {"en": "Operation unconfirmed. Check with REFRESH."},
+ "Операция прервана.": {"en": "Operation interrupted."},
+ "+ ЗАЯВКА": {"en": "+ REQUEST"},
+ "СОХРАНИТЬ КЛИЕНТ": {"en": "SAVE CLIENT"},
+ "НАСТРОЙКИ ШЛЮЗА": {"en": "GATEWAY SETTINGS"},
+ "Отдельный пустой интерфейс WireGuard на router-base. Нужна маска /24.": {"en": "Dedicated empty WireGuard interface on router-base. Requires /24."},
+ "Адрес шлюза в отдельной сети (.1)": {"en": "Gateway in a separate subnet (.1)"},
+ "Внешнее имя без порта": {"en": "Public host without port"},
+ "HTTPS JSON для обновлений (необязательно)": {"en": "Update manifest HTTPS URL (optional)"},
+ "ПОДТВЕРЖДАЮ": {"en": "CONFIRM"},
+ "Ты проверил правила роутера с тестового устройства?": {"en": "Have you tested router rules from a test device?"},
+ "Доступен только интернет. Закрыты LAN, роутер и другие клиенты, включая IPv6.": {"en": "Internet only. LAN, router and peer access blocked, including IPv6."},
+ "Программа не создаёт и не проверяет правила изоляции автоматически.": {"en": "The application does not create or verify isolation rules automatically."},
+ "ОТВЕТ": {"en": "REPLY"},
+ "ПАУЗА": {"en": "PAUSE"},
+ "ВОЗОБНОВИТЬ": {"en": "RESUME"},
+ "Выбери устройство.": {"en": "Select a device."},
+ "доступ в сеть": { "en": "internet access" },
+ "Устройства семьи, заявки и доступ только в интернет через отдельный шлюз.": { "en": "Family devices, requests and Internet-only access through a separate gateway." },
  "[окно] не удалось выбрать OpenSSH. Проверь SSH/SFTP в SETUP.": {
   "en": "[window] Could not select OpenSSH. Check SSH/SFTP in SETUP."
  },
@@ -64,6 +255,63 @@
  },
  "Cloudflare Access: входа нет - дорога через cloudflared пропущена. Войти: RESTORE → MIRROR или Tunnel\\Bin\\cloudflared.exe access login https://{0}": {
   "en": "Cloudflare Access: not signed in - the route through cloudflared is skipped. Sign in: RESTORE → MIRROR or Tunnel\\Bin\\cloudflared.exe access login https://{0}"
+ },
+ "Выберите папки в корне DATA. Ctrl + SYNC SELECTED проверяет выбор без записи. Снимок и общий отчёт обновляются при установке.": {
+  "en": "Select folders at the DATA root. Ctrl + SYNC SELECTED previews the selection without writing. Installation refreshes the snapshot and shared report."
+ },
+ "DATA, архивы или выбранные папки изменились. Проверьте выбор заново.": {
+  "en": "DATA, the archives or the selected folders changed. Review your selection."
+ },
+ "Для SYNC SELECTED выберите папки в корне текущей DATA.": {
+  "en": "For SYNC SELECTED, choose folders at the current DATA root."
+ },
+ "В выборе есть служебная папка или неоднозначное имя. Проверьте список.": {
+  "en": "The selection includes a reserved folder or ambiguous name. Review the list."
+ },
+ "Папок выбрано: {0}": {
+  "en": "Selected folders: {0}"
+ },
+ "Общий снимок и отчёт обновятся. Для проверки выбора нажмите Ctrl + SYNC SELECTED.": {
+  "en": "The shared snapshot and report will be updated. Press Ctrl + SYNC SELECTED for a preview."
+ },
+ "Проверяю архивы и ротацию…": {
+  "en": "Checking archives and retention…"
+ },
+ "Не удалось проверить PRIVATE BACKUP. Откройте DRY RUN для подробностей.": {
+  "en": "Unable to verify PRIVATE BACKUP. Open DRY RUN for details."
+ },
+ "Архивов: {0}": {
+  "en": "Archives: {0}"
+ },
+ "Возможное удаление после проверки: {0}": {
+  "en": "May be removed after verification: {0}"
+ },
+ "Старые снимки не выбраны для удаления.": {
+  "en": "No older snapshots are scheduled for removal."
+ },
+ "Содержимое сегодняшнего снимка в выбранных папках синхронизируется с локальными архивами.": {
+  "en": "Selected folders in today's snapshot will be synchronized with the local archives."
+ },
+ "Файл настроек занят": {
+  "en": "The settings file is busy"
+ },
+ "Ошибка настроек {0}: {1}": {
+  "en": "Settings error in {0}: {1}"
+ },
+ "ПОДРОБНОСТИ": {
+  "en": "DETAILS"
+ },
+ "Без UAC · только профиль": {
+  "en": "User profile only · no UAC"
+ },
+ "Сохранить SSH config и настроить SSHD. Может потребоваться UAC.": {
+  "en": "Keep the SSH config and configure SSHD. UAC may be required."
+ },
+ "Сохранить SSH config, оставить службу SSHD без изменений и проверить SSH/SFTP.": {
+  "en": "Keep the SSH config, leave SSHD unchanged and check SSH/SFTP."
+ },
+ "Профиль восстановлен. SSHD без изменений.": {
+  "en": "Profile restored. SSHD unchanged."
  },
  "Начисто из DATA (MIRROR)": {
   "en": "Clean from DATA (MIRROR)"
@@ -2030,8 +2278,8 @@
  "адреса нет": {
   "en": "no address"
  },
- "Через туннель пойдут только перечисленные сети, остальное - мимо. Целая подсеть забирается вся: если машина стоит в ней же, её принтеры и общие папки уедут в туннель. Тогда пишите отдельные адреса - 192.168.1.10/32.": {
-  "en": "Only the listed networks go through the tunnel, everything else goes past it. A whole subnet is taken whole: if the machine stands in the same one, its printers and shares go into the tunnel. Then write single addresses instead - 192.168.1.10/32."
+ "Через туннель пойдут только перечисленные сети, остальное - мимо. Целая подсеть забирается вся: если машина стоит в ней же, её принтеры и общие папки уедут в туннель. Тогда пишите отдельные адреса - 192.0.2.10/32.": {
+  "en": "Only the listed networks go through the tunnel, everything else goes past it. A whole subnet is taken whole: if the machine stands in the same one, its printers and shares go into the tunnel. Then write single addresses instead - 192.0.2.10/32."
  },
  "[туннель] в туннель ведут: {0}": {
   "en": "[tunnel] going into the tunnel: {0}"
@@ -2264,8 +2512,8 @@
  "SSH TUN: первое нажатие настраивает постоянный обратный SSH-туннель; второе выключает его и автозапуск. Следующее включает с прежним ключом и портом. Туннель работает без GUI и запускается при входе в Windows. Ctrl — выбор VPS, осмотр и удаление. Индикатор зелёный после подтверждения проброса, жёлтый при отсутствии канала, серый без настройки.": {
   "en": "SSH TUN: first press configures a persistent reverse SSH tunnel; second press disables it and login startup. The next press reuses its key and port. Runs independently of the GUI and starts at Windows sign-in. Ctrl opens VPS selection, inspection and removal. Green means forward acknowledged; amber means no channel; gray means not configured."
  },
- "Как связь устроена: CLOUDFLARED, SSH TUN, WG BASE-ROUTER, маршруты, ключи роутера. Здесь её ставят и чинят; пользуются ею в разделе REMOTE. В панелях — файлы машин: BASE, LAPTOP, роутер.": {
-  "en": "How the connection is built: CLOUDFLARED, SSH TUN, WG BASE-ROUTER, routes, router keys. This is where it is set up and repaired; it is used in REMOTE. The panels show the machines' files: BASE, LAPTOP, the router."
+ "Как связь устроена: CLOUDFLARED, SSH TUN, BASE LAN, маршруты, ключи роутера. Здесь её ставят и чинят; пользуются ею в разделе REMOTE. В панелях — файлы машин: BASE, LAPTOP, роутер.": {
+  "en": "How the connection is built: CLOUDFLARED, SSH TUN, BASE LAN, routes, router keys. This is where it is set up and repaired; it is used in REMOTE. The panels show the machines' files: BASE, LAPTOP, the router."
  },
  "SECOND VPS: ssh не знает имени {0} поверх cloudflared - опишите его в ~\\.ssh\\config рядом с прямым хостом SECOND VPS, через ProxyJump MAIN VPS": {
   "en": "SECOND VPS: ssh does not know the cloudflared name {0} - describe it in ~\\.ssh\\config next to the direct SECOND VPS host, with ProxyJump through MAIN VPS"
@@ -2453,8 +2701,8 @@
  "в соседнюю панель": {
   "en": "to other panel"
  },
- "только новое": {
-  "en": "newer only"
+ "без удалений": {
+  "en": "no deletions"
  },
  "точная копия": {
   "en": "exact copy"
@@ -2756,8 +3004,8 @@
  "Для SSH/SFTP на машине должна работать служба sshd.": {
   "en": "The sshd service must be running on the machine for SSH/SFTP."
  },
- "Долить новое в приёмник?": {
-  "en": "Top up the target with what is new?"
+ "Обновить файлы в приёмнике?": {
+  "en": "Update files in the destination?"
  },
  "ДОЛИВАЕМ": {
   "en": "TOPPING UP"
@@ -2903,11 +3151,11 @@
  "МАСКА ОТМЕТКИ": {
   "en": "MARK BY MASK"
  },
- "Двусторонняя синхронизация: изменения летят в обе стороны. Только по папке целиком - отметки не учитываются.": {
-  "en": "Two-way synchronisation: changes go both ways. Whole folders only - the marks do not count."
+ "Изменения и удаления передаются в обе стороны. Снимите отметки и проверьте план для всей пары папок.": {
+  "en": "Changes and deletions propagate both ways. Clear marks and review the plan for both folders."
  },
- "Долить в противоположную панель всё, чего там нет или что старее. Ничего не удаляет.": {
-  "en": "Add to the opposite panel everything that is missing or older there. Deletes nothing."
+ "Добавить недостающее и заменить отличающиеся файлы после проверки плана. Лишнее в приёмнике останется.": {
+  "en": "Add missing files and replace different files after review. Extra files in the destination are kept."
  },
  "Закрепить раздел: при следующем запуске окно откроется на нём.": {
   "en": "Pin the section: the window opens on it at the next start."
@@ -3839,8 +4087,8 @@
  "[туннель] сеть записана неверно: {0}": {
   "en": "[tunnel] a network is written wrong: {0}"
  },
- "[туннель] годится адрес с маской: 192.168.10.0/24 или 192.168.1.10/32": {
-  "en": "[tunnel] an address with a mask is fit: 192.168.10.0/24 or 192.168.1.10/32"
+ "[туннель] годится адрес с маской: 192.0.2.0/24 или 192.0.2.10/32": {
+  "en": "[tunnel] an address with a mask is fit: 192.0.2.0/24 or 192.0.2.10/32"
  },
  "Слово — часть имени (report → *report*), .PNG → *.png, readme.md — как есть.": {
   "en": "A word is a part of the name (report → *report*), .PNG → *.png, readme.md — as it is."
@@ -4043,8 +4291,26 @@
  "все файлы": {
   "en": "every file"
  },
- "Поиск файлов от папки активной панели вглубь (Ctrl+F, Alt+F7): по имени, группам расширений и времени. Найденное открывается в панели.": {
-  "en": "Search for files from the folder of the active panel downwards (Ctrl+F, Alt+F7): by name, groups of extensions and time. What is found opens in the panel."
+ "Поиск по имени, типу и времени (Ctrl+F, Alt+F7). Ctrl + щелчок или Ctrl+B показывает все файлы подпапок одним списком.": {
+  "en": "Search by name, type and time (Ctrl+F, Alt+F7). Ctrl+click or Ctrl+B lists files from all subfolders together."
+ },
+ "Читаю подпапки · файлов {0} · Esc — отменить": {
+  "en": "Scanning subfolders · {0} files · Esc to cancel"
+ },
+ "Откройте папку для плоского просмотра.": {
+  "en": "Open a folder for flat view."
+ },
+ "Не удалось прочитать список файлов целиком.": {
+  "en": "Could not read the complete file list."
+ },
+ "Первые {0} файлов · Esc — назад": {
+  "en": "First {0} files · Esc to return"
+ },
+ "Все файлы · Ctrl+B — назад": {
+  "en": "All files · Ctrl+B to return"
+ },
+ "Отметьте файлы в источнике или выйдите из плоского списка для синхронизации папок.": {
+  "en": "Mark source files or exit flat view to sync entire folders."
  },
  "Искать (Enter в поле).": {
   "en": "Search (Enter in the field)."

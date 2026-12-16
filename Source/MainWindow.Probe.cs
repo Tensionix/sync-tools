@@ -90,6 +90,7 @@ public partial class MainWindow
             RouteCf.IsChecked = common == "cf";
             RouteVia.IsChecked = common == "via";
             RouteMoreDot.IsVisible = !SameAsDefaults();
+            UpdateRouteChoice();
         }
         finally { _routeBusy = false; }
     }
@@ -109,11 +110,12 @@ public partial class MainWindow
 
     void AfterRouteChange()
     {
-        LeftPanel.UpdateSourceCaptions();
-        RightPanel.UpdateSourceCaptions();
         ShowProbeSummary();
         foreach (var panel in new[] { LeftPanel, RightPanel })
-            if (Sources.Get(panel.SourceKey).Probe.Length > 0) panel.Reload();
+        {
+            panel.UpdateSourceCaptions();
+            if (Sources.Get(panel.SourceKey).Probe.Length > 0) panel.CheckLocation(retryFailed: true);
+        }
     }
 
     /// <summary>
@@ -262,10 +264,11 @@ public partial class MainWindow
         ProbeLine(Lang.T("проба идёт…"));
         var cloudflared = Paths.Script(Path.Combine("Tunnel", "Bin", "cloudflared.exe"));
         var step = _dataStep;
+        var catalog = Sources.All;
         List<ProbeResult> results;
         try { results = await Task.Run(() => Probe(plan, 1200, cloudflared)); }
         catch { results = new(); }
-        if (step != _dataStep)
+        if (step != _dataStep || !ReferenceEquals(catalog, Sources.All))
         {
             // The data folder changed while its addresses were knocked at: these answers are about
             // the machines of the old one and are dropped. The change asks for a probe of the new

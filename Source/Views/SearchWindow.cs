@@ -59,13 +59,23 @@ public sealed class SearchWindow : Window
     string _key = "", _path = "";
     // What the table was found in: the place may have changed in the panel since.
     string _foundKey = "", _foundPath = "";
+    Sources.Binding? _foundTarget;
+    PathGuard.FolderId? _foundFolder;
+    Rclone.Drive? _foundDrive;
 
     /// <summary>The place of the active panel now: its source and its folder.</summary>
     public Func<(string Key, string Path)>? Place;
     /// <summary>ПЕРЕЙТИ К ФАЙЛУ: the source and the folder searched, and the path of the file from it.</summary>
     public event Action<string, string, Found>? GoTo;
+    bool ResultCurrent()
+    {
+        if (_foundTarget?.Current == true) return true;
+        _status.Text = Lang.T("Источник или маршрут изменился. Повторите операцию.");
+        return false;
+    }
+
     /// <summary>В ПАНЕЛЬ: the source and the folder searched, the caption of the query and the files found - the active panel shows them as a flat list.</summary>
-    public event Action<string, string, string, IReadOnlyList<Found>>? Feed;
+    public event Action<string, string, string, IReadOnlyList<Found>, PathGuard.FolderId?, Rclone.Drive?>? Feed;
 
     public bool Running => _run is not null;
     public string StatusText => _status.Text ?? "";
@@ -283,6 +293,12 @@ public sealed class SearchWindow : Window
         if (_run is not null || Place?.Invoke() is not { } place) return;
         (_key, _path) = place;
         var source = Sources.Get(_key);
+        if (source.Missing)
+        {
+            _where.Text = Lang.T("Источник недоступен");
+            _find.IsEnabled = false;
+            return;
+        }
         bool nowhere = !source.IsRemote && _path.Length == 0;
         _where.Text = nowhere ? Lang.T("панель стоит на списке дисков - откройте папку") : $"{Lang.T(source.Label)} · {Sources.RemotePath(_key, _path)}";
         _find.IsEnabled = !nowhere;
@@ -301,6 +317,8 @@ public sealed class SearchWindow : Window
     public async void Start()
     {
         if (_run is not null || !_find.IsEnabled) return;
+        var binding = Sources.Capture(_key);
+        if (binding == null) { _status.Text = Lang.T("Источник недоступен"); return; }
         var query = Query();
         foreach (var expression in SearchQuery.Keys(query.Text).Regexes)
             if (SearchQuery.RegexError(expression) is { } wrong) { _status.Text = Lang.F("выражение не читается: {0}", wrong); return; }
@@ -311,11 +329,14 @@ public sealed class SearchWindow : Window
         var run = _run = new CancellationTokenSource();
         _rows.Clear();
         _foundKey = _key;
+        _foundTarget = binding;
+        _foundFolder = null;
+        _foundDrive = null;
         _foundPath = _path;
         _find.IsEnabled = false;
         _stop.IsEnabled = true;
         _status.Text = Lang.T("ищу…");
-        var target = Sources.RemotePath(_key, _path);
+        var target = binding.Address(_path);
         var palette = FilePanel.Palette;
 
         _toPanel.IsEnabled = false;
@@ -338,7 +359,24 @@ public sealed class SearchWindow : Window
         });
 
         // Off the window's thread: a tree of a hundred thousand files is a hundred thousand lines to read.
-        try { await Task.Run(() => SearchRun.Run(target, query, Found, Progress, run.Token)); }
+        try
+        {
+            var context = new Rclone.Context(null);
+            if (!binding.Source.IsRemote)
+            {
+                var folder = await Task.Run(() => PathGuard.Identify(target));
+                if (run != _run) return;
+                _foundFolder = folder;
+            }
+            else
+            {
+                var drive = await Rclone.Drive.Capture(binding, _foundPath, run.Token);
+                if (run != _run) return;
+                _foundDrive = drive;
+            }
+            await Task.Run(() => SearchRun.Run(target, query, Found, Progress, run.Token, context));
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested) { _status.Text = Lang.T("остановлено"); }
         catch (Exception ex) { _status.Text = Lang.F("не дочитано: {0}", ex.Message); }
         // The last batch and the last word are posted before this line runs: let them land first.
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
@@ -367,8 +405,9 @@ public sealed class SearchWindow : Window
     /// <summary>В ПАНЕЛЬ: the very rows the table shows (after СТОП too) go into the active panel.</summary>
     public void FeedPanel()
     {
+        if (!ResultCurrent()) return;
         if (_run is not null || _searched is null || _rows.Count == 0) return;
-        Feed?.Invoke(_foundKey, _foundPath, QueryTitle(_searched), _rows.Select(row => row.File).ToList());
+        Feed?.Invoke(_foundKey, _foundPath, QueryTitle(_searched), _rows.Select(row => row.File).ToList(), _foundFolder, _foundDrive);
     }
 
     /// <summary>СТОП: rclone is ended, what was found stays in the table.</summary>
@@ -376,12 +415,14 @@ public sealed class SearchWindow : Window
 
     void Go()
     {
+        if (!ResultCurrent()) return;
         if (_grid.SelectedItem is FoundRow row) GoTo?.Invoke(_foundKey, _foundPath, row.File);
     }
 
     /// <summary>ПЕРЕЙТИ К ФАЙЛУ for a row by its number - for a check without a mouse.</summary>
     public void GoRow(int index)
     {
+        if (!ResultCurrent()) return;
         if (index >= 0 && index < _rows.Count) GoTo?.Invoke(_foundKey, _foundPath, _rows[index].File);
     }
 }

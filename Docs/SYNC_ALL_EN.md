@@ -9,7 +9,7 @@
 - [Reliability without old generations](#reliability-without-old-generations)
 - [The plan in the data folder](#the-plan-in-the-data-folder)
 - [Commands and results](#commands-and-results)
-- [Deleting ._runtime](#deleting-runtime)
+- [Removing the temporary folder](#removing-the-temporary-folder)
 
 ## MIR scope
 
@@ -95,6 +95,8 @@ stops if any participant cannot negotiate it. Regular mode follows the
 configured compatibility policy.
 
 DRY RUN reads the SSH catalog without writing DATA or downloading the archive.
+In the window, mark folders at the DATA root. `Ctrl + SYNC SELECTED` previews that selection. Empty `-Only` values and empty list entries are rejected. Commas separate folder names. Omit `-Only` for the full library.
+
 -Only restricts installation, not input completeness checks. -Snapshot reuses an
 existing archive and adjacent .sha256; live Git is still verified.
 MIR is the permanent mode; no separate conflict override is needed.
@@ -109,7 +111,7 @@ Tests/Test-LibrarySync.ps1 covers MIR, protected data, corrupt archives,
 interruptions, rollback and safe cleanup on local fixtures without real network.
 After dialog changes, also run Tests/Stand/Run-Stand.ps1.
 
-## Deleting ._runtime
+## Removing the temporary folder
 
 With the program closed and CLI operations finished, ._runtime can be deleted
 both in the program and in each DATA. It holds only rebuildable files, not key

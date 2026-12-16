@@ -9,6 +9,9 @@ param(
     [switch]$RequireHybridKex
 )
 $ErrorActionPreference = 'Stop'
+# Explicit -Only must never disappear into the no-filter (SYNC ALL) branch.
+if ($PSBoundParameters.ContainsKey('Only') -and (!$Only.Count -or
+    @($Only -split ',' | Where-Object { !$_.Trim() }).Count)) { throw 'Empty -Only selection refused' }
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Root) {
     . (Join-Path $AppRoot 'Engine\DataRoot.ps1')

@@ -35,8 +35,8 @@
     rotation the owner asked for; two while a new build is still unproven.
 
 .EXAMPLE
-    backup.cmd -ArchiveRoot 'E:\Releases' -Status
-    backup.cmd -ArchiveRoot 'E:\Releases' -Publish
+    backup.cmd -ArchiveRoot 'D:\Releases' -Status
+    backup.cmd -ArchiveRoot 'D:\Releases' -Publish
 #>
 [CmdletBinding()]
 param(
@@ -47,7 +47,9 @@ param(
     [switch]$Status,
     [switch]$Publish,
     [switch]$NoPause,
-    [string]$Root = ''
+    [string]$Root = '',
+    [switch]$ShowPlanId,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedPlan
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,16 +58,19 @@ $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 Import-Module (Join-Path $AppRoot 'Engine\BackupRclone.psm1') -Force -DisableNameChecking
 
+if ($Status -and $Publish) { throw 'Status cannot be combined with Publish' }
 if (-not $Status -and -not $Publish) { $Status = $true }
 
 if (!$Remote) {
     . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
     $Root = Get-AbkDataRootPath -AppRoot $AppRoot -Root $Root
     $aliases = Join-Path $Root 'config\agent.json'
-    $bucket = if (Test-Path -LiteralPath $aliases -PathType Leaf) {
-        ([IO.File]::ReadAllText($aliases) | ConvertFrom-Json).aliases.backup
+    $names = if (Test-Path -LiteralPath $aliases -PathType Leaf) {
+        ([IO.File]::ReadAllText($aliases) | ConvertFrom-Json).aliases
     }
-    if (!$bucket) {
+    if ($null -ne $names -and $names.PSObject.Properties['backup']) {
+        $bucket = $names.backup
+    } else {
         $plan = Join-Path $Root 'config\mirror.json'
         if (Test-Path -LiteralPath $plan -PathType Leaf) {
             $bucket = ([IO.File]::ReadAllText($plan) | ConvertFrom-Json).bucket
@@ -117,9 +122,16 @@ $wanted = @($ProjectName | ForEach-Object { $_ -split ',' } |
     ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } |
     ForEach-Object { ($_ -replace '\s+', '_') + '_v' } | Sort-Object -Unique)
 
+if ($PSBoundParameters.ContainsKey('ProjectName') -and (!$wanted.Count -or
+    @($wanted | Where-Object { $_ -match '[*?{}\[\]\\/]' }).Count)) {
+    throw 'Specify literal project names. Empty selections and patterns are not allowed.'
+}
 $local = @()
 foreach ($folder in $folders) {
-    foreach ($file in @(Get-ChildItem -LiteralPath $folder -File)) {
+    if ((Get-Item -Force -LiteralPath $folder).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'A private archive folder cannot be a link.'
+    }
+    foreach ($file in @(Get-ChildItem -LiteralPath $folder -File -Force)) {
         if ($wanted.Count) {
             $mine = $false
             foreach ($prefix in $wanted) {
@@ -127,10 +139,14 @@ foreach ($folder in $folders) {
             }
             if (-not $mine) { continue }
         }
+        if ($file.Attributes -band ([IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Unexpected hidden or linked file in private archives. Review the folder before sending.'
+        }
         $local += [pscustomobject]@{
             Folder = Split-Path -Leaf $folder
             Name = $file.Name
             Bytes = $file.Length
+            Modified = $file.LastWriteTimeUtc.Ticks
             Path = $file.FullName
         }
     }
@@ -218,6 +234,25 @@ if ($doomed.Count) {
 }
 Write-Host ''
 
+# Bind a reviewed upload to its exact root, bucket, date, archive inventory and rotation list.
+# Extra output is opt-in so existing wrappers and the public Agent JSON stay unchanged.
+if ($ShowPlanId -or $PSBoundParameters.ContainsKey('ExpectedPlan')) {
+    $plan = [ordered]@{
+        Root = $archivePath; Target = $target; Keep = $Keep; Projects = @($wanted)
+        Folders = @($folders); Snapshots = @($snapshots)
+        Files = @($local | Sort-Object Folder,Name | Select-Object Folder,Name,Bytes,Modified)
+    }
+    $json = ConvertTo-Json -InputObject $plan -Depth 5 -Compress
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $id = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($json))).Replace('-', '') }
+    finally { $sha.Dispose() }
+    if ($ShowPlanId) { Write-Host ('Plan ID      : ' + $id) }
+    if ($PSBoundParameters.ContainsKey('ExpectedPlan') -and $ExpectedPlan -ne $id) {
+        Write-Host '[ERROR] PRIVATE BACKUP plan changed. Review again. Nothing uploaded or removed.' -ForegroundColor Red
+        exit 6
+    }
+}
+
 if (-not $Publish) {
     Write-Host 'Nothing sent. Add -Publish to upload.'
     if (-not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
@@ -258,7 +293,8 @@ foreach ($folder in $folders) {
     foreach ($prefix in $wanted) { $picked += @('--include', ($prefix + '*')) }
 
     $result = Invoke-Rclone -Arguments (@('sync', $folder, ('{0}/{1}' -f $target, $leaf)) +
-        $picked + @('--delete-after', '--transfers', '4', '--stats-one-line', '--stats', '30s'))
+        # The reviewed inventory and coverage model include top-level files only.
+        $picked + @('--max-depth', '1', '--delete-after', '--transfers', '4', '--stats-one-line', '--stats', '30s'))
     if ($result.ExitCode -ne 0) {
         Write-Host ('    upload     : failed, exit {0}' -f $result.ExitCode) -ForegroundColor Red
         $failed++

@@ -31,6 +31,35 @@ public static class PathGuard
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder path, uint length, uint flags);
 
+    // BY_HANDLE_FILE_INFORMATION. The serial follows three FILETIMEs. The last two
+    // DWORDs identify the directory on this volume, even through a junction.
+    [StructLayout(LayoutKind.Explicit, Size = 52)]
+    struct HandleInfo
+    {
+        [FieldOffset(0)] public uint Attributes;
+        [FieldOffset(28)] public uint Volume;
+        [FieldOffset(44)] public uint IndexHigh;
+        [FieldOffset(48)] public uint IndexLow;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandle(SafeFileHandle handle, out HandleInfo info);
+
+    public readonly record struct FolderId(uint Volume, uint High, uint Low);
+
+    // Called on the listing / job worker, never while rendering a panel. A missing
+    // identity is not evidence that the letter still refers to the same drive.
+    public static FolderId? Identify(string path)
+    {
+        if (!OperatingSystem.IsWindows() || path.Length == 0) return null;
+        using var handle = CreateFileW(path, FILE_READ_ATTRIBUTES, SHARE_ALL, IntPtr.Zero,
+            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var info)
+            || (info.Attributes & (uint)FileAttributes.Directory) == 0
+            || info.Volume == 0 || (info.IndexHigh == 0 && info.IndexLow == 0)) return null;
+        return new FolderId(info.Volume, info.IndexHigh, info.IndexLow);
+    }
+
     const uint FILE_READ_ATTRIBUTES = 0x80, SHARE_ALL = 0x7, OPEN_EXISTING = 3, FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
 
     /// <summary>

@@ -91,7 +91,7 @@ public partial class MainWindow
             var address = entry.Name == "second" ? (host.Length > 0 ? host : lan) : (lan.Length > 0 ? lan : host);
             var port = entry.Value.TryGetProperty("sshPort", out var p) && p.TryGetInt32(out var n) ? n : 22;
             var source = Sources.Get(entry.Name);
-            bool known = source.Key == entry.Name;
+            bool known = !source.Missing;
             rows.Add(new FormRow(entry.Name, known ? source.Label : Core.Target.Captions(entry.Name), known ? source.Tip : "", new[]
             {
                 new FormCell("address", address, 250, CellAddress),

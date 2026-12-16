@@ -37,10 +37,10 @@ public partial class App : Application
             control.SetValue(ToolTip.BetweenShowDelayProperty, 0);
         });
         // No icon is drawn by hand: the markup names a sign of the owner's sets (Tag="arrow-up") and gets
-        // its geometry here, from Icons.cs. Then every icon, now and later, is centred and scaled the same way.
+        // its geometry here, from the Hairline set. Then every icon, now and later, is centred and scaled the same way.
         Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Shapes.Path>((path, _) =>
         {
-            if (path.Data is null && path.Tag is string name && path.Classes.Contains("icon") && Icons.Glyph(name) is { } sign) path.Data = sign;
+            Hairline.Attach(path);
             CenterIcon(path);
             if (path.Classes.Contains("icon") && !Settled.TryGetValue(path, out var known))
             {
@@ -67,6 +67,7 @@ public partial class App : Application
     static void CenterIcon(Avalonia.Controls.Shapes.Path path)
     {
         if (!path.Classes.Contains("icon") || path.Data is not { } data) return;
+        var scale = path.Classes.Contains("hairline") ? 1.5 : IconScale;
         var bounds = data.Bounds;
         var dx = 5 - (bounds.X + bounds.Width / 2);
         var dy = 5 - (bounds.Y + bounds.Height / 2);
@@ -75,7 +76,7 @@ public partial class App : Application
         var settle = path.RenderTransform is TransformGroup { Children.Count: 3 } old ? old.Children[2] : new TranslateTransform();
         path.RenderTransform = new TransformGroup
         {
-            Children = { new TranslateTransform(dx, dy), new ScaleTransform(IconScale, IconScale), settle },
+            Children = { new TranslateTransform(dx, dy), new ScaleTransform(scale, scale), settle },
         };
     }
 

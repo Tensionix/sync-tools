@@ -4,6 +4,7 @@
 
 **Contents**
 
+- [3.0.0 — 16 December 2026](#300--16-december-2026)
 - [2.6.0 — 14 December 2026](#260--14-december-2026)
 - [2.5.3 — 4 December 2026](#253--4-december-2026)
 - [2.5.2 — 28 October 2026](#252--28-october-2026)
@@ -67,6 +68,38 @@
 - [1.1.0 — 5 September 2026](#110--5-september-2026)
 - [1.0.0 — 5 September 2026](#100--5-september-2026)
 
+## 3.0.0 — 16 December 2026
+
+**Hardware checks.** Verify isolation and revocation from an external device before granting guest access. The test suite used a simulated router. Physical drive replacement, SFTP transfers and a full administrator restore of SSHD still need testing on hardware with this build.
+
+**Base Gate.** In TUNNEL, select REFRESH to see discrepancies with the router, interrupted grants and revoked entries that have returned. The window shows the age of the check and the number of unknown devices. The owner's isolation check is shown separately from the handshake.
+
+**Flat view.** Press Ctrl+B or Ctrl+click the magnifier to list files from all subfolders in the active panel. F5 keeps the relative paths of identically named files. Esc stops the scan or returns to the folder. Flat view blocks accidental whole-tree sync without marks.
+
+**Folder comparison.** Shift+F2 and a button between the panels open a table of relative paths. Matching size and timestamp leave contents unchecked until an explicit byte comparison. Signs in both panels preserve file operation marks.
+
+**STORAGE and CLI.** Ctrl + SYNC SELECTED previews folders selected at the DATA root. The window asks for confirmation before MIR. An empty selection can no longer trigger a full library update. PRIVATE BACKUP rechecks the archives, destination and rotation plan. Remote Windows drives are checked for root availability and a consistent ID when provided.
+
+**Folder history.** Alt+← and Alt+→ restore the cursor by file name and skip interrupted visits. Closing an older window preserves settings changed in other windows. Saving unchanged settings leaves the backup intact.
+
+**SETUP.** The folder button shows the DATA name and its tooltip shows the full path. DETAILS opens manual setup. The default RESTORE option keeps the existing SSH config. User profile only runs without UAC and leaves SSHD unchanged.
+
+**CLI.** Copy checks names and actions again before writing. A changed plan stops the command with exit 3.
+
+**Transfer review.** F5, F6 and F8 show the size of the selection including nested files. F11, F12 and BISYNC show the rclone preview. Full list displays all planned changes. The queue checks the plan again before launch, rejects stale jobs and logs an outcome for each group.
+
+**Base Gate.** The Sync Tools skill can check a request against the client code without contacting the router. Granting access requires a separate instruction from the owner.
+
+**Queue.** File operations recheck the source, destination and route before starting. Windows volume serial numbers and directory IDs help detect a different local folder at the same path.
+
+**Folder availability.** Late replies after a route or DATA change can no longer restore an old listing. If a source disappears, the panel keeps its path visible. Tooltips explain route selection and read errors. Press Esc to cancel a folder read.
+
+**Button colours.** Copy, move, delete and sync commands have a coloured line at the bottom. The button fills on hover and darkens when pressed. The text colour stays the same.
+
+**Workspace.** Ctrl+F1 toggles the ribbon in REMOTE and TUNNEL. Each machine has separate folder tabs on each side. Ctrl-click Paste to open a path in a new tab. AUTO hides bottom button hints when space is tight. Each row of buttons is centred independently.
+
+**File panels.** Added paste and copy path buttons, an option to hide the path row, and Hairline icons. Updated button styling and the Audion logo in ABOUT.
+
 ## 2.6.0 — 14 December 2026
 
 **Chat and command line.** Use `Runs\agent.cmd` to check connectivity, copy and compare files, update Forgejo
@@ -108,9 +141,7 @@ when a machine or a router of this network has already answered: such an answer 
 roads to MAIN VPS and SECOND VPS do not stay "none" until a probe by hand or TOOLS UPDATE. A probe asked while the
 previous one ran (the network settled after a change, SETUP, an update) goes after it instead of being lost.
 
-**SSHD lets in the network of the router at work.** `10.12.0.0/24` (WG SECOND VPS ↔ the router at work) and
-`192.168.15.0/24` (the network behind it) are added to the own networks of the rule for port 22: a machine behind that
-router is reached through SECOND VPS. SSHD updates the rule.
+**Trusted SSHD networks.** The list of networks for SSH over VPN was expanded. The next SSHD setup updates the rule for port 22.
 
 **REVERSE SSH TUN takes the ssh of Windows.** When the ssh of Git (`usr\bin`, as in Git Bash) comes first in PATH, the
 channel passes it by: it cannot read the config of the channel and exited with an error before any connection.
@@ -561,8 +592,7 @@ connection until `-T`, and LAPTOP and the router were killed together with their
 DSA is no longer accepted; it made direct scans report a false "HOST KEY CHANGED".
 
 **The router address comes from DATA.** `Check-Router`, `New-RouterPeer` and ROUTER WEB
-used a hard-coded `192.168.1.1`, while home has long been `192.168.10.x`. The address
-now comes from the router entry in `targets.json`.
+used a hard-coded address. The address now comes from the router entry in `targets.json`.
 
 **ROUTER PASS with two routers.** The router list reached the chooser as a nested
 array: invisible with one router, with two the choice was skipped and saving failed on
@@ -633,12 +663,7 @@ not overwritten, and the step runs even when the terminal version is already cur
 
 ## 1.16.0 — 20 September 2026
 
-**BASE networks after the move to `192.168.10.0/24`.** The former `192.168.1.0/24`
-is gone from the trusted networks of the `Audion Remote Files (SSH 22)` rule - in
-SSHD and in the fallback OpenSSH install alike: both scripts create the same rule
-and now share one list. The default network of the `WG BASE-ROUTER` wizard with an
-empty `routes.txt` is `192.168.10.0/24`, in the window and in `setup-base-vpn.cmd`.
-Machines pick the new rule up on the next `setup-ssh-server.cmd` run.
+**BASE networks.** After a subnet change, both SSHD and the fallback OpenSSH installer received the updated network list. In this version the WG wizard used one default network when its route list was empty.
 
 **PRIVATE BACKUP stores the snapshot under `<bucket>/Projects`.** The default
 R2 path changed from `builders` to `Projects`; `-Remote` still overrides it.
@@ -690,7 +715,7 @@ password failed to survive a restore, and on the portable drive it was dead
 weight. It is now written base64 to a file named by the router
 (`router-base.secret`, `router-home.secret`) - it survives a reinstall and
 travels, like the keys and the cloud password. By router name, not by address:
-the home and village routers share the address `192.168.1.1`, and per-address
+the home and village routers share the address `192.0.2.1`, and per-address
 files clobbered each other; now different routers get different files, and their
 passwords may differ. The file is useless without access to the router - the lock
 is the folder permissions and the medium encryption. The router scripts
@@ -1072,11 +1097,11 @@ mention of that tunnel in the WireGuard install button tooltip, the WORK panel
 tooltip about its tunnel address, the "LAPTOP only through the collection point"
 tooltips (nobody connects to the laptop from afar), 30 translations of the
 removed wizard and old tooltips, an unused liveness check of that tunnel, the
-filtering of `10.13.*` addresses in the router tunnel wizard, and the "the tunnel
+filtering of `<VPN>` addresses in the router tunnel wizard, and the "the tunnel
 is the road" note in the transport template.
 
 **Firewall rule without the retired subnet.** `setup-ssh-server.cmd` no longer
-admits the `10.13.0.0/24` subnet to port 22. The rule is recreated on every run,
+admits the `198.51.100.0/24` subnet to port 22. The rule is recreated on every run,
 so on a machine it is updated the next time file receiving is set up.
 
 **`check-routes.cmd` checks the machine's only tunnel.** The tunnel section looked
@@ -1213,7 +1238,7 @@ the data folder and comes back from there into a fresh unpack.
 machines — BASE and HOME — instead of household words. The direct desktop
 wrappers `connect-*-lan.cmd`, the route check and the tunnel wizard take the
 desktop's and the router's addresses from `targets.json` rather than from the
-code; the tunnel's default network is a single `192.168.1.0/24`, and real ones
+code; the tunnel's default network is a single `192.0.2.0/24`, and real ones
 live in `routes.txt`. The setup prompts for the fleet moved from the program to
 the data folder. `install-wireguard.cmd` works again: it called a script that no
 longer existed. The remote access README describes what exists now and says
@@ -1236,7 +1261,7 @@ the default settings.
 `DataRoot` field repeated the `config\profile.json` pointer, and the window only
 ever wrote it: the data path comes from the pointer or from the search beside
 the program. The copy went stale on the first move — in the laptop kit it
-pointed at `E:\TOOLS\Audion Backup` long after the folder had become
+pointed at `<TOOLS>\Audion Backup` long after the folder had become
 `Audion Backup Laptop`. The data path now has one owner.
 
 `Tests\Test-Machine.ps1` checks both sides: there are five machine differences,
@@ -1251,7 +1276,7 @@ for the whole estate: machines, routers, servers, R2 buckets, clouds, terminals,
 tunnels, forwards, mirrors; backup is one of its ten jobs. The name joins the
 family — `Disk Tools`, `DevOps Tools`, `Get Tools` — and both words are plain.
 
-The folder is now `E:\TOOLS\Audion Sync Tools`, and the mark is an "S" of two
+The folder is now `<TOOLS>\Audion Sync Tools`, and the mark is an "S" of two
 opposing arrows (`Assets\SyncTools.ico`, six sizes from 16 to 256). The name was
 replaced everywhere inside, transport paths included; verified after the move —
 both the machines and the cloud still read.
@@ -1476,7 +1501,7 @@ returns it to manual — the mode toggles with the same press, without removing 
 tunnel.
 
 **The beacon takes its name from the machine and its address from the server.**
-The parameters held the name `laptop` and the address `10.13.0.2`, and the second
+The parameters held the name `laptop` and the address `198.51.100.10`, and the second
 machine was supposed to type in its own by hand. It was forgotten: machines were
 issued under one name and took each other's address, and after a rename the
 server kept a peer under the old one. Now the name comes from the machine, and
@@ -1690,7 +1715,7 @@ block; an unknown key touches nobody.
 
 **The file client stopped trusting whoever answers.** WinSCP was given
 `-hostkey=*`, accepting any host key. In someone else's network with the same
-private address (`192.168.1.x` is everywhere) the neighbour's machine answers on
+private address (`192.0.2.x` is everywhere) the neighbour's machine answers on
 port 22, and the files would go there; the tunnel to the server does not help -
 it verifies the server, not the machine at the far end. The fingerprint now
 comes from our own host key list and is handed to the client; with no record the
@@ -1760,7 +1785,7 @@ forward is cheaper.
 in.** It takes everything listed in its `AllowedIPs`; if such an address already
 belongs to the local network, it disappears for the machine - the packets go
 into the tunnel instead of to the neighbour. It happens in a network that takes
-the whole of `192.168.0.0/16`: the road into the BASE network would take
+the whole of `192.0.2.0/24`: the road into the BASE network would take
 addresses from it at once.
 
 But an overlap of ranges is not yet a conflict: only what is taken can be taken
@@ -1882,7 +1907,7 @@ the list touches it.
 listed networks, but the list was baked into the code: a whole subnet
 overlapped the local network and took the printers with it.
 The list now lives in `Audion Backup\Tunnel\WG\routes.txt` and is edited by
-button; single hosts are written as `192.168.1.10/32`. Before raising, the
+button; single hosts are written as `192.0.2.10/32`. Before raising, the
 script warns when the machine's own address falls into a network being routed.
 
 **Tunnels are removed by button.** The `ROUTER-BASE WG` and `BEACON` wizards

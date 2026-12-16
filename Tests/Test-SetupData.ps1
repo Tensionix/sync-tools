@@ -45,10 +45,10 @@ try {
         $setup = Read-Ast (Join-Path $SourceRoot ('Tunnel\RemoteDesktop\' + $setupName))
         $forward = @($setup.FindAll({param($n)
             $n -is [Management.Automation.Language.IfStatementAst] -and
-            $n.Clauses[0].Item1.Extent.Text -in @('$Root','$NoPause') -and $n.Extent.Text.Contains('$argList +=')
+            $n.Clauses[0].Item1.Extent.Text -in @('$DataRoot','$NoPause') -and $n.Extent.Text.Contains('$argList +=')
         }, $true))
         if ($forward.Count -ne 2) { throw 'UAC forwarding blocks changed' }
-        foreach ($Root in @($a, ($a + '\'))) {
+        foreach ($DataRoot in @($a, ($a + '\'))) {
             $argList = @(); $NoPause = $true
             foreach ($statement in $forward) { Invoke-Expression $statement.Extent.Text }
             $start = New-Object Diagnostics.ProcessStartInfo
@@ -61,8 +61,8 @@ try {
                 $stdout = $process.StandardOutput.ReadToEndAsync()
                 $stderr = $process.StandardError.ReadToEndAsync()
                 if (-not $process.WaitForExit(10000)) { $process.Kill(); throw 'Argument probe timed out' }
-                $expected = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Root))
-                Test-Step ("$setupName UAC preserves DATA with spaces and trailing slash: " + $Root.EndsWith('\')) ($process.ExitCode -eq 0 -and $stdout.Result.Trim() -ceq $expected)
+                $expected = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($DataRoot))
+                Test-Step ("$setupName UAC preserves DATA with spaces and trailing slash: " + $DataRoot.EndsWith('\')) ($process.ExitCode -eq 0 -and $stdout.Result.Trim() -ceq $expected)
             } finally { $process.Dispose() }
         }
     }

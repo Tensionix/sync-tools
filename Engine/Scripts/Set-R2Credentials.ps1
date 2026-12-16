@@ -14,7 +14,7 @@
     Print as JSON what the window shows before asking: the file, the profile, whether the file is there.
 
 .EXAMPLE
-    $env:ABK_R2_ID = '...'; $env:ABK_R2_SECRET = '...'; .\Set-R2Credentials.ps1 -Root "E:\TOOLS\Audion Backup Laptop"
+    $env:ABK_R2_ID = '...'; $env:ABK_R2_SECRET = '...'; .\Set-R2Credentials.ps1 -Root "D:\Data\Audion Backup Example"
 #>
 [CmdletBinding()]
 param(

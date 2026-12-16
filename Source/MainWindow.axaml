@@ -16,11 +16,11 @@
          or - "only the file panels" - stays solid with holes cut where the file lists are
          (MainWindow.Look: UpdateGlass). -->
     <Border x:Name="ChromeBg" Background="{DynamicResource AppBg}" IsHitTestVisible="False"/>
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="10">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="10,6">
 
         <!-- Top: the program and its data folder on the left, what the probe saw in the middle,
              the look on the right. -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="2,0,0,6">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="2,0,0,3">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,0,3">
                 <TextBlock x:Name="VersionText" Classes="caption"/>
                 <Button x:Name="DataBadge" Classes="small" Margin="0" ToolTip.Tip="Папка данных этой машины: ключи, адреса, конфиги и зеркала лежат в ней, а не в программе. Нажатие открывает её в проводнике; выбрать другую - SETTINGS → ПАПКА ДАННЫХ."/>
@@ -67,20 +67,37 @@
         <!-- The switch of the sections, each a row of big buttons over the same panels - the head of
              Sync Tools 1.19 - and, apart from it at the right edge, the route to the machines: the probe
              decides (АВТО) or the owner does. -->
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="2,0,0,6">
+        <Grid Grid.Row="1" x:Name="WorkspaceHeader" ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,0,0,3">
             <StackPanel Grid.Column="0" x:Name="SectionRow" Orientation="Horizontal" VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="1" x:Name="RouteRow" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,3">
+            <StackPanel Grid.Column="1" x:Name="RibbonControls" Orientation="Horizontal" Margin="6,0,0,0">
+                <ToggleButton x:Name="RibbonToggle" Classes="switch" ToolTip.Tip="Показать или скрыть команды раздела (Ctrl+F1).">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="КОМАНДЫ"/>
+                        <ContentControl x:Name="RibbonArrow"/>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="RibbonPin" Classes="switch icon" ToolTip.Tip="Оставлять ленту открытой в REMOTE и TUNNEL.">
+                    <Path Classes="icon" Tag="pin"/>
+                </ToggleButton>
+                <Button x:Name="TerminalMenu" Classes="tool" ToolTip.Tip="Терминалы машин и роутеров">
+                    <Path Classes="icon" Tag="terminal"/>
+                </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="3" x:Name="RouteRow" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="4,0,0,3">
+                <Button x:Name="RouteChoice" Classes="small" IsVisible="False" ToolTip.Tip="Выбрать общий маршрут"/>
+                <StackPanel x:Name="RouteStrip" Orientation="Horizontal">
                 <TextBlock Classes="caption" Text="МАРШРУТ" Margin="0,0,8,0"/>
                 <ToggleButton x:Name="RouteAuto" Classes="switch" VerticalAlignment="Center" Margin="0,0,4,0" Content="АВТО" ToolTip.Tip="Маршрут выбирает проба: дома - по домашней сети, издалека - VPS, который отвечает быстрее: MAIN VPS по имени или SECOND VPS; молчит - следующий."/>
                 <ToggleButton x:Name="RouteHome" Classes="switch" VerticalAlignment="Center" Margin="0,0,4,0" Content="LAN" ToolTip.Tip="Всегда напрямую, по адресу машины в её сети."/>
                 <ToggleButton x:Name="RouteDirect" Classes="switch" VerticalAlignment="Center" Margin="0,0,4,0" Content="SSH MAIN VPS" ToolTip.Tip="Всегда прыжком через MAIN VPS по его прямому имени."/>
                 <ToggleButton x:Name="RouteCf" Classes="switch" VerticalAlignment="Center" Margin="0,0,4,0" Content="SSH MAIN VPS CF" ToolTip.Tip="Всегда прыжком через MAIN VPS поверх cloudflared: открытого порта у него нет, и блокировать нечего."/>
                 <ToggleButton x:Name="RouteVia" Classes="switch" VerticalAlignment="Center" Margin="0,0,4,0" Content="SSH SECOND VPS" ToolTip.Tip="Всегда прыжком через SECOND VPS. Чувствительное этим маршрутом не возят."/>
+                </StackPanel>
                 <!-- The kebab of the row: the board of the roads per machine for this session, with the time to each
                      nearest node; the dot says the roads are not the defaults of SETTINGS. -->
                 <Panel Margin="8,0,0,0" VerticalAlignment="Center">
                     <Button x:Name="RouteMore" Classes="tool" ToolTip.Tip="Маршруты по машинам: у каждой машины свой, с замером до ближайшего узла. Выбор - на этот сеанс или по умолчанию, для следующих запусков. Оранжевая точка: маршруты сейчас не те, что по умолчанию.">
-                        <Path Classes="icon" Tag="ellipsis-vertical"/>
+                        <Path Classes="icon" Tag="more-vertical"/>
                     </Button>
                     <Ellipse x:Name="RouteMoreDot" Width="7" Height="7" Fill="{DynamicResource Tangerine}" HorizontalAlignment="Right" VerticalAlignment="Top"
                              Margin="0,1,1,0" IsVisible="False" IsHitTestVisible="False"/>
@@ -92,9 +109,11 @@
         <Border Grid.Row="2" x:Name="BarFrame" Classes="card" Padding="10,8,10,2" Margin="0,0,0,8">
             <StackPanel>
                 <views:FlowRow x:Name="Bar" CenterLines="True"/>
-                <Grid x:Name="SetupBar" IsVisible="False" ColumnDefinitions="Auto,*">
+                <Grid x:Name="SetupBar" IsVisible="False" ColumnDefinitions="Auto,Auto,*">
                     <StackPanel x:Name="SetupPrimaryBar"/>
-                    <ScrollViewer Grid.Column="1" x:Name="SetupToolsScroll"
+                    <ToggleButton Grid.Column="1" x:Name="SetupDetails" Content="ПОДРОБНОСТИ" Classes="switch"
+                                  VerticalAlignment="Center" Margin="4,0,10,6" IsChecked="False"/>
+                    <ScrollViewer Grid.Column="2" x:Name="SetupToolsScroll" IsVisible="{Binding #SetupDetails.IsChecked}"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="SetupToolsBar" Orientation="Horizontal"/>
                     </ScrollViewer>
@@ -118,7 +137,7 @@
                         <Path Classes="icon" Tag="arrow-up"/>
                     </Button>
                     <Button x:Name="MidReload" Classes="tool mid" ToolTip.Tip="Перечитать активную панель (Ctrl+R).">
-                        <Path Classes="icon" Tag="rotate-cw"/>
+                        <Path Classes="icon" Tag="refresh"/>
                     </Button>
                     <Border Classes="midsep"/>
                     <Button x:Name="MidMask" Classes="tool mid"
@@ -126,10 +145,13 @@
                         <Path Classes="icon" Tag="asterisk"/>
                         <!-- The window of the mark is built and shown by MainWindow.Masks.cs: over the panels, almost as wide as the window. -->
                     </Button>
-                    <Button x:Name="MidSearch" Classes="tool mid" ToolTip.Tip="Поиск файлов от папки активной панели вглубь (Ctrl+F, Alt+F7): по имени, группам расширений и времени. Найденное открывается в панели.">
+                    <Button x:Name="MidSearch" Classes="tool mid" ToolTip.Tip="Поиск по имени, типу и времени (Ctrl+F, Alt+F7). Ctrl + щелчок или Ctrl+B показывает все файлы подпапок одним списком.">
                         <Path Classes="icon" Tag="search"/>
                     </Button>
                     <Border Classes="midsep"/>
+                    <Button x:Name="MidCompare" Classes="tool mid" ToolTip.Tip="Сравнить обе папки с подпапками (Shift+F2). Содержимое проверяется отдельно.">
+                        <Path Classes="icon" Tag="columns"/>
+                    </Button>
                     <Button x:Name="MidSwap" Classes="tool mid" ToolTip.Tip="Поменять панели местами (Ctrl+U): источники и папки.">
                         <Path Classes="icon" Tag="arrow-left-right"/>
                     </Button>
@@ -145,7 +167,7 @@
                     </Button>
                     <Border Classes="midsep"/>
                     <Button x:Name="MidNames" Classes="tool mid" ToolTip.Tip="Имена отмеченного в активной панели (или строки под курсором) в буфер обмена: по одному на строку.">
-                        <Path Classes="icon" Tag="letter-text"/>
+                        <Path Classes="icon" Tag="type"/>
                     </Button>
                     <Button x:Name="MidPaths" Classes="tool mid" ToolTip.Tip="Полные адреса отмеченного в активной панели (или строки под курсором) в буфер обмена: по одному на строку, как их понимает rclone.">
                         <Path Classes="icon" Tag="route"/>
@@ -172,7 +194,9 @@
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
                         <TextBlock Grid.Column="0" Classes="caption" Text="ЖУРНАЛ"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button x:Name="CopyLogButton" Classes="small" Content="КОПИРОВАТЬ" ToolTip.Tip="Журнал из панели - в буфер обмена. Всё с начала дня - в файле logs."/>
+                            <Button x:Name="CopyLogButton" Classes="tool" Margin="0,0,4,0" ToolTip.Tip="Журнал из панели - в буфер обмена. Всё с начала дня - в файле logs.">
+                                <Path Classes="icon" Tag="copy"/>
+                            </Button>
                             <Button x:Name="ClearLogButton" Classes="small" Content="ОЧИСТИТЬ" Margin="0" ToolTip.Tip="Очистить панель журнала. Файл журнала в logs остаётся."/>
                         </StackPanel>
                     </Grid>
@@ -186,7 +210,7 @@
         </Grid>
 
         <!-- The whole job on one bar, the status beside СТОП. -->
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" Margin="2,6,0,0">
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" Margin="2,4,0,0">
             <Panel Grid.Column="0">
                 <ProgressBar x:Name="ProgressBar" Minimum="0" Maximum="100" Height="6" IsVisible="False" VerticalAlignment="Bottom"/>
                 <TextBlock x:Name="StatusText" Classes="status" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,0,9"/>
@@ -197,7 +221,7 @@
                     ToolTip.Tip="Остановить текущую операцию и очистить очередь."/>
         </Grid>
 
-        <Grid Grid.Row="5" Margin="0,6,0,0">
+        <Grid Grid.Row="5" x:Name="ActionHost" Margin="0,4,0,0">
             <views:FlowRow x:Name="ActionRow" CenterLines="True" LineSpacing="6">
                 <Button x:Name="RenameButton" ToolTip.Tip="Переименовать объект под курсором в активной панели. Работает и для папок.">
                     <StackPanel><TextBlock Text="F2 ПЕРЕИМЕНОВАТЬ" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в активной панели"/></StackPanel>
@@ -208,30 +232,28 @@
                 <Button x:Name="EditButton" ToolTip.Tip="Открыть файл под курсором в редакторе. Редактор выбирается в SETTINGS: Microsoft Edit, micro, Блокнот или свой.">
                     <StackPanel><TextBlock Text="F4 ПРАВКА" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в редакторе"/></StackPanel>
                 </Button>
-                <Button x:Name="CopyButton" Classes="run rimonly" ToolTip.Tip="Положить отмеченное в очередь на копирование в противоположную панель. Приёмник запоминается в момент нажатия.">
+                <Button x:Name="CopyButton" Classes="action-copy" ToolTip.Tip="Положить отмеченное в очередь на копирование в противоположную панель. Приёмник запоминается в момент нажатия.">
                     <StackPanel><TextBlock Text="F5 КОПИРОВАТЬ" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в соседнюю панель"/></StackPanel>
                 </Button>
-                <Button x:Name="MoveButton" ToolTip.Tip="То же, но с удалением источника после успешной передачи.">
+                <Button x:Name="MoveButton" Classes="action-caution" ToolTip.Tip="То же, но с удалением источника после успешной передачи.">
                     <StackPanel><TextBlock Text="F6 ПЕРЕНЕСТИ" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в соседнюю панель"/></StackPanel>
                 </Button>
                 <Button x:Name="MkdirButton" ToolTip.Tip="Создать папку в активной панели.">
                     <StackPanel><TextBlock Text="F7 ПАПКА" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в активной панели"/></StackPanel>
                 </Button>
-                <Button x:Name="DeleteButton" Classes="danger rimonly" ToolTip.Tip="Удалить отмеченное (или объект под курсором) в активной панели. Спрашивает перед удалением.">
+                <Button x:Name="DeleteButton" Classes="action-danger" ToolTip.Tip="Удалить отмеченное (или объект под курсором) в активной панели. Спрашивает перед удалением.">
                     <StackPanel><TextBlock Text="F8 УДАЛИТЬ" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в активной панели"/></StackPanel>
                 </Button>
-                <Border Width="14"/>
-                <Button x:Name="SyncCopyButton" Classes="run rimonly" ToolTip.Tip="Долить в противоположную панель всё, чего там нет или что старее. Ничего не удаляет.">
-                    <StackPanel><TextBlock Text="F11 COPY →" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="только новое"/></StackPanel>
+                <Button x:Name="SyncCopyButton" Margin="14,0,4,0" Classes="action-copy" ToolTip.Tip="Добавить недостающее и заменить отличающиеся файлы после проверки плана. Лишнее в приёмнике останется.">
+                    <StackPanel><TextBlock Text="F11 COPY →" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="без удалений"/></StackPanel>
                 </Button>
-                <Button x:Name="SyncMirrorButton" Classes="warn rimonly" ToolTip.Tip="Сделать приёмник точной копией источника: лишнее в приёмнике удаляется. Перед запуском показывает, что именно.">
+                <Button x:Name="SyncMirrorButton" Classes="action-caution" ToolTip.Tip="Сделать приёмник точной копией источника: лишнее в приёмнике удаляется. Перед запуском показывает, что именно.">
                     <StackPanel><TextBlock Text="F12 SYNC →" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="точная копия"/></StackPanel>
                 </Button>
-                <Button x:Name="SyncBiButton" ToolTip.Tip="Двусторонняя синхронизация: изменения летят в обе стороны. Только по папке целиком - отметки не учитываются.">
+                <Button x:Name="SyncBiButton" Classes="action-caution" ToolTip.Tip="Изменения и удаления передаются в обе стороны. Снимите отметки и проверьте план для всей пары папок.">
                     <StackPanel><TextBlock Text="BISYNC ⇄" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="в обе стороны"/></StackPanel>
                 </Button>
-                <Border Width="14"/>
-                <Button x:Name="PackButton" ToolTip.Tip="Упаковать отмеченное (или строку под курсором) в соседнюю панель: форматы, сжатие, шифрование, имена, SFX, проверка архива (ALT+F5).">
+                <Button x:Name="PackButton" Margin="14,0,4,0" ToolTip.Tip="Упаковать отмеченное (или строку под курсором) в соседнюю панель: форматы, сжатие, шифрование, имена, SFX, проверка архива (ALT+F5).">
                     <StackPanel><TextBlock Text="ALT+F5 АРХИВ" HorizontalAlignment="Center"/><TextBlock Classes="hint" Text="упаковать"/></StackPanel>
                 </Button>
                 <Button x:Name="UnpackButton" ToolTip.Tip="Распаковать отмеченные архивы: в соседнюю панель или здесь, умно или каждый в свою папку (ALT+F9).">

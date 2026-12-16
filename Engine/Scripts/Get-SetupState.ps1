@@ -35,7 +35,7 @@
     Where the profile keeps its keys. ~\.ssh by default; a test names a throwaway folder.
 
 .EXAMPLE
-    .\Get-SetupState.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -ClientName sample-carbon
+    .\Get-SetupState.ps1 -Root "D:\Data\Audion Backup Example" -ClientName sample-carbon
 #>
 [CmdletBinding()]
 param(

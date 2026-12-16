@@ -27,6 +27,12 @@ public partial class FilePanel : UserControl
 
     /// <summary>The panel got the focus: it is the active one now.</summary>
     public event Action<FilePanel>? Activated;
+    public event Action? ListingInvalidated;
+
+    public void ShowComparison(IReadOnlyDictionary<string, DiffRow>? rows)
+    {
+        foreach (var row in _listed) row.Comparison = rows?.GetValueOrDefault(row.Name);
+    }
     /// <summary>The source or the folder changed.</summary>
     public event Action<FilePanel>? Moved;
     /// <summary>A panel read to the end, with rows: the road to its source is proven by deed.</summary>
@@ -36,7 +42,6 @@ public partial class FilePanel : UserControl
     List<FileRow> _listed = new();
     List<FileRow> _rows = new();
     string _quick = "";
-    readonly List<(string Key, string Path)> _back = new(), _forward = new();
     bool _travelling;
 
     /// <summary>Ctrl+Enter: a terminal for the place the panel stands in - the window knows how to open one.</summary>
@@ -58,6 +63,8 @@ public partial class FilePanel : UserControl
     public FilePanel()
     {
         InitializeComponent();
+        WirePathButtons();
+        WireTabs();
         Frame.LayoutUpdated += (_, _) => { if (_glass) CutHole(); };
         List.AddHandler(KeyDownEvent, OnListKey, RoutingStrategies.Tunnel);
         List.DoubleTapped += (_, _) => EnterCurrent();
@@ -105,76 +112,94 @@ public partial class FilePanel : UserControl
         _sourceButtons.Clear();
         foreach (var key in keys)
         {
-            var source = Sources.Get(key);
+            if (!Sources.All.TryGetValue(key, out var source)) continue;
             // No dot of reachability here on purpose: a source that cannot be reached is still
             // seen and opens by an attempt - that says the truth better than a probe a minute old.
             var button = new ToggleButton { Classes = { "switch" }, Content = Lang.T(source.Label), Tag = key };
             ToolTip.SetTip(button, Lang.T(source.Tip));
-            button.Click += (_, _) => Open(key);
+            button.MaxWidth = 155;
+            button.Click += (_, _) =>
+            {
+                if (SourceKey == key && _shownKey == key) button.IsChecked = true;
+                else Open(key);
+                FocusList();
+            };
+            button.ContextRequested += (_, e) => { SourceActions(key).ShowAt(button); e.Handled = true; };
             SourceRow.Children.Add(button);
             _sourceButtons[key] = button;
         }
         MarkSource();
+        CheckLocation();
     }
 
     void MarkSource()
     {
         foreach (var (key, button) in _sourceButtons) button.IsChecked = key == SourceKey;
+        FitSources();
     }
 
-    /// <summary>The route of a machine in the caption of its button: "BASE · SSH SECOND VPS".</summary>
     public void UpdateSourceCaptions()
     {
         foreach (var (key, button) in _sourceButtons)
         {
             var source = Sources.Get(key);
-            var route = Sources.RouteName(key);
-            button.Content = route.Length > 0 ? $"{Lang.T(source.Label)} · {route}" : Lang.T(source.Label);
+            var route = Sources.RouteInfo(key);
+            button.Content = Lang.T(source.Label);
+            var trouble = _locations.TryGetValue(key, out var group) && group.Active.State == ReadState.Failed
+                ? "\n" + group.Active.Detail : "";
+            ToolTip.SetTip(button, Lang.T(source.Tip) + (route.Length > 0 ? "\n" + route : "") + trouble);
         }
-    }
-
-    public void Open(string key, string? path = null)
-    {
-        SourceKey = key;
-        Path = path ?? Sources.Get(key).Root;
-        MarkSource();
-        Moved?.Invoke(this);
-        Reload();
+        FitSources();
     }
 
     // ------------------------------------------------------------ reading
 
-    public async void Reload(string? select = null)
+    public void Reload(string? select = null)
     {
+        if (Group.Active.ConfirmTarget) { RejectTarget(); return; }
+        LoadListing(select, null);
+    }
+
+    async void LoadListing(string? select, Listing.Result? prepared)
+    {
+        _pathRequest?.Cancel();
         _reading?.Cancel();
-        var cancel = _reading = new CancellationTokenSource();
         string key = SourceKey, path = Path;
+        var target = Sources.Capture(key);
+        if (target == null) { RejectTarget(); return; }
+        var tab = Group.Active;
+        var previous = tab.Target;
+        if (previous != null && (previous.Source != target.Source || previous.Data != target.Data))
+        {
+            RejectTarget();
+            return;
+        }
+        var cancel = _reading = new CancellationTokenSource();
         // A found list stands until the panel goes elsewhere: a job that ended asks every panel to
         // read itself again, and that must not wipe what the search was run for.
-        if (ShowingFound && key == _shownKey && path == _shownPath) return;
+        if (ShowingFound && key == _shownKey && path == _shownPath && target == previous) return;
+        if (tab.State == ReadState.Ready && List.SelectedItem is FileRow row) tab.Cursor = row.Name;
+        tab.Target = target;
+        if (!_travelling) tab.Visit(path);
+        if (path == tab.LastRead) select ??= tab.Cursor;
         _foundTitle = "";
         BuildCrumbs();
         _problem = "";
+        ListingInvalidated?.Invoke();
+        TabState(ReadState.Loading);
         if (key != _shownKey || path != _shownPath)
         {
             // Another place: the quick filter was about the names of the one left.
             if (_quick.Length > 0 || QuickBox.IsVisible) { QuickBox.IsVisible = false; QuickBox.Text = ""; _quick = ""; }
-            // Alt+Left comes back to where the panel stood; a step back itself is not a new place.
-            if (!_travelling && _shownKey.Length > 0)
-            {
-                _back.Add((_shownKey, _shownPath));
-                if (_back.Count > 60) _back.RemoveAt(0);
-                _forward.Clear();
-            }
         }
-        var remote = Sources.Get(key).IsRemote;
+        var remote = target.Source.IsRemote;
         // The rows of the place just left must not stand under the path of the new one, not for a
         // moment. A far machine answers in seconds, and BASE in the caption over the disks of this
         // laptop read as BASE's own. A disk of this machine answers at once as a rule - and when it
         // does not (asleep, a share, tens of thousands of files) F2, F8 and F5 took a name from the
         // old rows and the path of the new folder (the audit of 08.10.2026). The same folder read
         // again keeps its rows until the new ones come.
-        if (key != _shownKey || path != _shownPath)
+        if (key != _shownKey || path != _shownPath || target != previous)
         {
             Show(new List<FileRow>(), null);
             Status.Text = "читаю…";
@@ -184,30 +209,43 @@ public partial class FilePanel : UserControl
         _shownPath = path;
 
         Listing.Result result;
-        try { result = await Listing.Read(key, path, Palette, cancel.Token); }
+        try
+        {
+            result = prepared ?? await Listing.Read(target, path, Palette, cancel.Token);
+        }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) { result = new Listing.Result(null, ex.Message, false); }
         // While it was read the panel may have gone elsewhere: this answer is about another folder.
-        if (cancel.IsCancellationRequested || key != SourceKey || path != Path) return;
+        if (cancel.IsCancellationRequested || _reading != cancel || key != SourceKey || path != Path || Group.Active != tab) return;
+        if (!target.Current) { CheckLocation(); return; }
 
         if (result.Rows is null)
         {
             if (result.TimedOut)
             {
                 // Remember which road was silent: the next reading will not start with it.
-                var failed = Sources.RouteName(key);
+                var failed = target.Route;
                 if (failed.Length > 0)
                 {
                     Sources.RouteFail[key + "|" + failed] = DateTime.Now;
-                    Journal.Add(Lang.F("[окно] маршрут {0} молчит, дальше идём другим", failed));
+                    Journal.Add(Lang.F("[окно] нет ответа по маршруту {0}", failed));
                 }
                 _problem = "нет ответа";
             }
             else _problem = "не открылось";
+            var reason = string.IsNullOrWhiteSpace(result.Trouble) ? Lang.T(_problem) : result.Trouble;
+            var via = target.Route.Length == 0 ? "" : target.Route + " · ";
+            TabState(ReadState.Failed, $"{DateTime.Now:HH:mm} · {via}{reason}");
+            UpdateSourceCaptions();
             Journal.TroubleOnce(result.Trouble);
             Show(new List<FileRow>(), select);
+            if (result.TimedOut && !target.Current) RouteFailed?.Invoke(this);
             return;
         }
+        ListedFolder = result.Folder;
+        ListedDrive = result.Drive;
+        TabState(ReadState.Ready);
+        UpdateSourceCaptions();
         Show(Listing.Sort(result.Rows, _sort, _desc), select);
         if (remote) Proven?.Invoke(this);
         ReadSpace(key, path, cancel.Token);
@@ -218,6 +256,7 @@ public partial class FilePanel : UserControl
 
     void Show(List<FileRow> rows, string? select)
     {
+        ListingInvalidated?.Invoke();
         StopCounts();
         _listed = rows;
         _space = "";
@@ -268,25 +307,46 @@ public partial class FilePanel : UserControl
     string _foundTitle = "";
 
     public bool ShowingFound => _foundTitle.Length > 0;
+    bool _flat;
+    public bool FlatView => ShowingFound && _flat;
+
+    string _walk = "";
+    public void ShowWalk(string text)
+    {
+        _walk = text;
+        UpdateStatus();
+    }
 
     /// <summary>
     /// В ПАНЕЛЬ of the search window: the found files as a flat list of the folder searched. A row
     /// is a path from that folder, so copying a row keeps its folders on the other side. The list
     /// stands while jobs run and end; Esc, Backspace or Ctrl+R bring the folder itself back.
     /// </summary>
-    public void ShowFound(string key, string path, string title, IReadOnlyList<Found> files)
+    public void ShowFound(string key, string path, string title, IReadOnlyList<Found> files, PathGuard.FolderId? folder = null, Rclone.Drive? drive = null, bool flat = false)
     {
+        if (!Sources.All.ContainsKey(key)) return;
+        _pathRequest?.Cancel();
         _reading?.Cancel();
         StopCounts();
         if (QuickBox.IsVisible) { QuickBox.IsVisible = false; QuickBox.Text = ""; _quick = ""; }
+        if (SourceKey != key) LeaveTab();
         SourceKey = key;
+        AcceptTarget();
         Path = path;
         MarkSource();
         BuildCrumbs();
         _shownKey = key;
         _shownPath = path;
         _problem = "";
+        ListedFolder = folder;
+        ListedDrive = drive;
+        if (flat) Group.Active.Cursor = CursorRow?.Name;
+        _flat = flat;
         _foundTitle = title;
+        Group.Active.Target = Sources.Capture(key);
+        Group.Active.Visit(path);
+        ListingInvalidated?.Invoke();
+        TabState(ReadState.Unknown);
         _listed = Listing.Sort(files.Select(f => new FileRow { Name = f.Rel, IsDir = false, Size = f.Size, Modified = f.Modified, Colour = Palette.For(f.Name, false, f.Modified) }).ToList(), _sort, _desc);
         _space = "";
         Display(null);
@@ -306,38 +366,39 @@ public partial class FilePanel : UserControl
     public void ReloadNow()
     {
         _foundTitle = "";
+        AcceptTarget();
         Reload();
     }
 
     /// <summary>To a place and onto a name in it: the search window sends the panel to a found file.</summary>
     public void Go(string key, string path, string? select)
     {
+        if (!Sources.All.ContainsKey(key)) return;
         _foundTitle = "";
+        if (SourceKey != key) LeaveTab();
         SourceKey = key;
+        AcceptTarget();
         Path = path;
         MarkSource();
         Moved?.Invoke(this);
         Reload(select);
     }
 
-    /// <summary>Alt+Left / Alt+Right: the places the panel stood in before - a source and a folder each.</summary>
-    public void GoBack() => Travel(_back, _forward);
-    public void GoForward() => Travel(_forward, _back);
+    public void GoBack() => Travel(forward: false);
+    public void GoForward() => Travel(forward: true);
 
-    void Travel(List<(string Key, string Path)> from, List<(string Key, string Path)> to)
+    void Travel(bool forward)
     {
-        if (from.Count == 0) return;
-        var place = from[^1];
-        from.RemoveAt(from.Count - 1);
-        to.Add((SourceKey, Path));
+        var tab = Group.Active;
+        if (tab.State == ReadState.Ready && List.SelectedItem is FileRow row) tab.Cursor = row.Name;
+        if (tab.Travel(forward) is not { } place) return;
         _travelling = true;
         try
         {
-            SourceKey = place.Key;
+            _foundTitle = "";
             Path = place.Path;
-            MarkSource();
             Moved?.Invoke(this);
-            Reload();
+            Reload(place.Cursor);
         }
         finally { _travelling = false; }
     }
@@ -348,8 +409,10 @@ public partial class FilePanel : UserControl
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         foreach (var (key, button) in _sourceButtons)
         {
-            var item = new MenuItem { Header = (button.Content as string ?? key).Replace("_", "__") };
-            item.Click += (_, _) => { Open(key); FocusList(); };
+            var item = new MenuItem { Header = (button.Content as string ?? key).Replace("_", "__"),
+                ToggleType = MenuItemToggleType.Radio, IsChecked = key == SourceKey };
+            ToolTip.SetTip(item, ToolTip.GetTip(button));
+            item.Click += (_, _) => { if (key != SourceKey) Open(key); FocusList(); };
             menu.Items.Add(item);
         }
         if (menu.Items.Count > 0) menu.ShowAt(SourceRow);
@@ -379,7 +442,7 @@ public partial class FilePanel : UserControl
         try
         {
             var space = await Listing.Space(key, path, cancel);
-            if (cancel.IsCancellationRequested || key != SourceKey || path != Path) return;
+            if (cancel.IsCancellationRequested || key != SourceKey || path != Path || !CanUseListing) return;
             _space = space is { } s && s.Free >= 0
                 ? (s.Total > 0 ? Lang.F("свободно {0} из {1}", Format.Short(s.Free), Format.Short(s.Total)) : Lang.F("свободно {0}", Format.Short(s.Free)))
                 : "";
@@ -390,6 +453,7 @@ public partial class FilePanel : UserControl
 
     void UpdateStatus()
     {
+        if (_walk.Length > 0) { Status.Text = _walk; return; }
         if (_problem.Length > 0) { Status.Text = _problem; return; }
         var marked = _rows.Where(r => r.Checked).ToList();
         var parts = new List<string> { Lang.F("ОБЪЕКТОВ: {0}", _rows.Count) };
@@ -427,9 +491,9 @@ public partial class FilePanel : UserControl
             button.Click += (_, _) => { Path = path; Moved?.Invoke(this); Reload(); };
             Crumbs.Children.Add(button);
         }
-        ToolTip.SetTip(Crumbs, Sources.RemotePath(SourceKey, Path));
+        ToolTip.SetTip(Crumbs, Sources.Capture(SourceKey)?.Address(Path) ?? Path);
         // A long path keeps its end in sight: the folder the panel stands in, not the road to it.
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => CrumbScroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Background);
+        RevealFolder();
     }
 
     public void Up()
@@ -466,6 +530,8 @@ public partial class FilePanel : UserControl
         return marked.Count > 0 ? marked : List.SelectedItems.OfType<FileRow>().ToList();
     }
 
+    public Rclone.Drive? ListedDrive { get; private set; }
+    public PathGuard.FolderId? ListedFolder { get; private set; }
     public IReadOnlyList<FileRow> Rows => _rows;
 
     public FileRow? CursorRow => List.SelectedItem as FileRow;
@@ -640,6 +706,7 @@ public partial class FilePanel : UserControl
         UpdateSortHeaders();
         foreach (var (key, button) in _sourceButtons) ToolTip.SetTip(button, Lang.T(Sources.Get(key).Tip));
         UpdateSourceCaptions();
+        if (_locations.ContainsKey(SourceKey)) RenderTabs();
         foreach (var row in _listed) row.Colour = Palette.For(row.Name, row.IsDir, row.Modified);
         FitColumns();
         _listed = _listed.ToList();

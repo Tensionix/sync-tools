@@ -4,7 +4,7 @@ rem
 rem   sync-backup.cmd                       - update everything
 rem   sync-backup.cmd -WhatIf               - show the plan, write nothing
 rem   sync-backup.cmd -Only "Forgejo Mirror" - only the named folders
-rem   sync-backup.cmd -Root "S:\TOOLS\Audion Backup" - other data folder
+rem   sync-backup.cmd -Root "D:\Data\Audion Backup Example" - other data folder
 rem
 rem See Engine\Scripts\Sync-AudionBackup.ps1 for what comes from where.
 rem Comments are ASCII on purpose - cmd reads .cmd files in the OEM codepage.

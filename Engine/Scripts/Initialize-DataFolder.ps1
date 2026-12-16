@@ -36,7 +36,7 @@
     The ssh config to look for SECOND VPS in. ~\.ssh\config by default; a test names its own file.
 
 .EXAMPLE
-    .\Initialize-DataFolder.ps1 -Root "E:\TOOLS\Audion Backup Laptop"
+    .\Initialize-DataFolder.ps1 -Root "D:\Data\Audion Backup Example"
 #>
 [CmdletBinding()]
 param(

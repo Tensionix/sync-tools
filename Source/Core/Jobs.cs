@@ -9,9 +9,28 @@ using Avalonia.Threading;
 
 namespace AudionSyncTools.Core;
 
+// Counts jobs, not individual files inside one rclone invocation. A failed
+// command may already have written some files. Never report that as a rollback.
+internal sealed class JobSummary(int remaining)
+{
+    int _done, _skipped, _failed, _interrupted;
+    public bool Blocked => _failed > 0 || _interrupted > 0;
+    public void Record(bool ok, bool interrupted = false, bool skipped = false)
+    {
+        if (skipped) _skipped++;
+        else if (interrupted) _interrupted++;
+        else if (ok) _done++;
+        else _failed++;
+        if (--remaining == 0)
+            Journal.Add(Lang.F("Итог заданий · выполнено {0} · пропущено {1} · ошибки {2} · прервано {3}",
+                _done, _skipped, _failed, _interrupted));
+    }
+}
+
 /// <summary>One external run: rclone or a script of the engine with its arguments.</summary>
 public sealed class Job
 {
+    internal JobSummary? Summary { get; set; }
     public string Title { get; init; } = "";
     public string Exe { get; init; } = "";
     public List<string> Args { get; init; } = new();
@@ -47,6 +66,9 @@ public sealed class Job
     /// taken while a long transfer went first (the audit of 08.10.2026).
     /// </summary>
     public Func<CancellationToken, List<string>>? Before { get; set; }
+
+    /// <summary>UI-owned route and DATA state. Check before and after any background preflight.</summary>
+    public Func<string?>? TargetProblem { get; set; }
 
     /// <summary>
     /// Asked right after the process ended well, off the window's thread: the lines of what it
@@ -108,6 +130,13 @@ public sealed class JobRunner
     /// <summary>The queue is empty again.</summary>
     public event Action? Idle;
 
+    public void EnqueuePlan(params Job[] jobs)
+    {
+        var summary = new JobSummary(jobs.Length);
+        foreach (var job in jobs) job.Summary = summary;
+        Enqueue(jobs);
+    }
+
     public void Enqueue(params Job[] jobs) => Enqueue((IEnumerable<Job>)jobs);
 
     public void Enqueue(IEnumerable<Job> jobs)
@@ -145,6 +174,7 @@ public sealed class JobRunner
     {
         _stops++;
         var dropped = _queue.Count;
+        foreach (var job in _queue) job.Summary?.Record(false, skipped: true);
         _queue.Clear();
         try { _current?.Kill(entireProcessTree: true); } catch { }
         try { _cancel?.Cancel(); } catch { }
@@ -154,6 +184,12 @@ public sealed class JobRunner
     void Step()
     {
         if (Running) return;
+        while (_queue.TryPeek(out var queued) && queued.Summary is { Blocked: true } summary)
+        {
+            _queue.Dequeue();
+            _done++;
+            summary.Record(false, skipped: true);
+        }
         if (_queue.Count == 0)
         {
             if (_total > 1) Status?.Invoke(Lang.F("очередь пройдена: {0}", _total));
@@ -171,7 +207,6 @@ public sealed class JobRunner
 
     void Start(Job job, string title)
     {
-        if (job.Work is { } work) { StartWork(job, work, title); return; }
         _tail.Clear();
         Journal.Add("");
         Journal.Add($"===== {title} =====");
@@ -180,14 +215,28 @@ public sealed class JobRunner
         SetRunning(true);
         Status?.Invoke(title);
         Progress?.Invoke(double.NaN);
-        if (job.Before is not { } before) { Launch(job, title); return; }
-        Ask(before, bad =>
+        // Keep the catalogue on the UI thread. A job that has waited (including
+        // the second step of a rename) may no longer address the approved machine.
+        string? CheckTarget()
         {
-            // СТОП pressed while the question was out: an answer of "nothing in the way" starts nothing.
-            if (bad.Count == 0 && _stops != _began) bad.Add(Lang.T("остановлено"));
-            if (bad.Count == 0) Launch(job, title);
-            else End(job, title, false, Lang.F("ошибок {0}", bad.Count), bad);
-        });
+            if (_stops != _began) return Lang.T("остановлено");
+            try { return job.TargetProblem?.Invoke(); }
+            catch { return Lang.T("Источник или маршрут изменился. Повторите операцию."); }
+        }
+        void Proceed(List<string> bad)
+        {
+            if (bad.Count == 0 && CheckTarget() is { } issue) bad.Add(issue);
+            if (bad.Count > 0) End(job, title, false, Lang.F("ошибок {0}", bad.Count), bad);
+            else if (job.Work is { } work) StartWork(job, work, title);
+            else Launch(job, title);
+        }
+        if (CheckTarget() is { } problem)
+        {
+            // Do not recurse through a queue of thousands of invalidated files.
+            Dispatcher.UIThread.Post(() => Proceed(new() { problem }));
+        }
+        else if (job.Before is { } before) Ask(before, Proceed);
+        else Proceed(new());
     }
 
     /// <summary>
@@ -244,6 +293,7 @@ public sealed class JobRunner
             Journal.Add(Lang.F("[окно] не запустилось: {0}", ex.Message));
             Status?.Invoke(Lang.F("Не запустилось: {0}", ex.Message));
             Progress?.Invoke(null);
+            job.Summary?.Record(false);
             SetRunning(false);
             Finished?.Invoke(job, false, new[] { ex.Message });
             Step();
@@ -366,14 +416,8 @@ public sealed class JobRunner
     /// <summary>An in-program job: runs off the window's thread, reports like a process.</summary>
     void StartWork(Job job, Func<Action<string, double, long>, CancellationToken, List<string>> work, string title)
     {
-        _tail.Clear();
-        Journal.Add("");
-        Journal.Add($"===== {title} =====");
         _cancel = new CancellationTokenSource();
         var token = _cancel.Token;
-        _began = _stops;
-        SetRunning(true);
-        Status?.Invoke(title);
         Progress?.Invoke(0);
         var last = DateTime.MinValue;
         void Report(string name, double pct, long done)
@@ -459,11 +503,17 @@ public sealed class JobRunner
     /// </summary>
     void End(Job job, string title, bool ok, string verdict, IReadOnlyList<string>? said = null)
     {
+        if (job.Summary != null && _stops != _began)
+        {
+            ok = false;
+            verdict = Lang.T("остановлено");
+        }
         if (said is not null) foreach (var line in said) { Remember(line); Journal.Add(line); }
         if (ok) try { job.OnSuccess?.Invoke(); } catch { }
         if (ok && job.Then is { } next) Follow(next);
         if (!ok && job.Undone.Length > 0) Journal.Add("[окно] " + job.Undone);
         Journal.Add($"===== {title}: {verdict}");
+        job.Summary?.Record(ok, _stops != _began);
         Status?.Invoke($"{title}: {verdict}");
         Progress?.Invoke(null);
         SetRunning(false);

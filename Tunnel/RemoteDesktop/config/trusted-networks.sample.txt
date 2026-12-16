@@ -1,0 +1,4 @@
+# In DATA create Tunnel\RemoteDesktop\config\trusted-networks.txt
+# Replace these documentation examples with the networks you trust.
+# 192.0.2.0/24
+# 198.51.100.10/32

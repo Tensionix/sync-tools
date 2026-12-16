@@ -35,7 +35,8 @@ public sealed class Source
     /// <summary>The kind of the cloud as rclone names it ("drive", "dropbox"): two clouds of one kind can copy between themselves on the side of the provider.</summary>
     public string CloudType { get; init; } = "";
 
-    public bool IsRemote => Remote.Length > 0;
+    public bool Missing { get; init; }
+    public bool IsRemote => Missing || Remote.Length > 0;
 }
 
 /// <summary>A mode of the window: which row of buttons is shown and what the panels open.</summary>
@@ -49,14 +50,45 @@ public static class Sources
 
     public static IReadOnlyDictionary<string, Source> All => _all;
 
-    public static Source Get(string key) => _all.TryGetValue(key, out var s) ? s : _all["local"];
+    // A vanished cloud may still be named in a tab. Its label is safe to show,
+    // but its old relative path must never become a local file name.
+    public static Source Get(string key) => _all.TryGetValue(key, out var s) ? s :
+        new Source { Key = key, Label = key, Missing = true, Tip = "Источник недоступен" };
+
+    // Source uses reference identity. Rebuilding targets, even under the same label,
+    // invalidates old reads. Prefix also distinguishes two transports via MAIN VPS.
+    public sealed record Binding(Source Source, string Data, string Route, string Prefix)
+    {
+        public bool Current => this == Capture(Source.Key);
+        public string Address(string path) => Source.IsRemote ? JoinRemote(Prefix, path) : path;
+    }
+
+    public static Binding? Capture(string key)
+    {
+        if (!_all.TryGetValue(key, out var source)) return null;
+        var route = RouteName(key);
+        var prefix = route switch
+        {
+            RouteMain => Rclone.Configured(source.RemoteSsh) ? source.RemoteSsh : source.RemoteDirect,
+            RouteCf => source.RemoteCf,
+            RouteVia => source.RemoteVia,
+            _ => source.Remote,
+        };
+        return new Binding(source, DataRoot.Path_, route, prefix);
+    }
 
     /// <summary>After the data folder changed: the local sources are folders inside it.</summary>
     public static void Rebuild()
     {
-        var clouds = _all.Values.Where(s => s.Cloud).ToList();
-        _all = Build();
-        foreach (var cloud in clouds) _all[cloud.Key] = cloud;
+        var rebuilt = Build();
+        foreach (var old in _all.Values)
+        {
+            // Editing a machine does not change a local panel. DATA is checked separately.
+            if (old.Cloud || (!old.IsRemote && rebuilt.TryGetValue(old.Key, out var next)
+                && !next.IsRemote && old.Root == next.Root))
+                rebuilt[old.Key] = old;
+        }
+        _all = rebuilt;
         // Another data folder is another config: the same name of a remote may lead to another machine.
         lock (Asked) Asked.Clear();
     }
@@ -70,21 +102,27 @@ public static class Sources
 
     // Only named panel destinations are loaded. Never treat a missing bucket as LOCAL.
     public static string PrivateTarget => _all.TryGetValue("backup", out var bucket) ? bucket.Remote + "/Projects" : "";
+    public static string CurrentPrivateTarget() =>
+        ReadBuckets().TryGetValue("backup", out var bucket) ? bucket + "/Projects" : "";
+
     static Dictionary<string, string> ReadBuckets()
     {
         var result = new Dictionary<string, string>();
         var file = DataRoot.File_(Path.Combine("config", "agent.json"));
         try
         {
+            bool explicitBackup = false;
             if (File.Exists(file))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                foreach (var prop in doc.RootElement.GetProperty("aliases").EnumerateObject())
+                var aliases = doc.RootElement.GetProperty("aliases");
+                explicitBackup = aliases.TryGetProperty("backup", out _);
+                foreach (var prop in aliases.EnumerateObject())
                     if (prop.Name is "backup" or "share" or "media" or "releases" or "vault" &&
                         prop.Value.GetString() is string remote && Regex.IsMatch(remote, @"\Ar2:[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z"))
                         result[prop.Name] = remote;
             }
-            if (!result.ContainsKey("backup"))
+            if (!explicitBackup)
             {
                 using var plan = JsonDocument.Parse(File.ReadAllText(DataRoot.File_(Path.Combine("config", "mirror.json"))));
                 if (plan.RootElement.GetProperty("bucket").GetString() is string remote &&
@@ -179,13 +217,24 @@ public static class Sources
     /// through whom. What is picked by hand is stronger than the probe: the owner may know of a
     /// network more than a knock on a port shows - ssh arrives there and is cut on the first packet.
     /// </summary>
-    public static string RouteName(string key)
+    public static string RouteName(string key) => RouteName(key, out _);
+
+    public static string RouteInfo(string key)
     {
+        var route = RouteName(key, out var reason);
+        if (reason.Length == 0) return "";
+        return Lang.F("Маршрут: {0} · {1}", route.Length > 0 ? route : Lang.T("напрямую"), Lang.T(reason));
+    }
+
+    static string RouteName(string key, out string reason)
+    {
+        reason = "";
         var source = Get(key);
         if (source.Probe.Length == 0) return "";
 
         if (Picked.TryGetValue(key, out var picked) && picked.Length > 0)
         {
+            reason = "ручной выбор";
             switch (picked)
             {
                 case "home": return "";
@@ -197,7 +246,8 @@ public static class Sources
 
         // A VPS that answers does not mean the data folder has a route through it.
         string ssh = Has(source.RemoteSsh), direct = Has(source.RemoteDirect), cf = Has(source.RemoteCf), via = Has(source.RemoteVia);
-        if (!LanUp.TryGetValue(source.Probe, out var up) || up) return "";
+        if (!LanUp.TryGetValue(source.Probe, out var up)) { reason = "АВТО · проба ещё не завершена"; return ""; }
+        if (up) { reason = "АВТО · прямой адрес ответил"; return ""; }
 
         bool cloudUp = !LanUp.TryGetValue("cloud", out var c) || c;
         bool serverUp = LanUp.TryGetValue("direct", out var d) && d;
@@ -213,10 +263,16 @@ public static class Sources
         if (serverUp && (ssh.Length > 0 || direct.Length > 0) && Fresh(RouteMain)) roads.Add((RouteMain, RoadMs.TryGetValue("direct", out var main) ? main : null));
         if (cloudUp && cf.Length > 0 && Fresh(RouteCf)) roads.Add((RouteCf, null));
         if (secondUp && via.Length > 0 && Fresh(RouteVia)) roads.Add((RouteVia, RoadMs.TryGetValue("second", out var second) ? second : null));
-        if (Fastest(roads) is { Length: > 0 } fastest) return fastest;
+        if (Fastest(roads) is { Length: > 0 } fastest)
+        {
+            reason = roads.Count == 1 ? "АВТО · единственный доступный вариант по результатам пробы"
+                : "АВТО · по задержке и приоритету доступных маршрутов";
+            return fastest;
+        }
 
         // Every route is marked failed: take the one that usually lives longest and try again -
         // better to wait than not to go at all.
+        reason = "АВТО · резервный маршрут без подтверждения";
         if (via.Length > 0) return RouteVia;
         if (ssh.Length > 0 || direct.Length > 0) return RouteMain;
         if (cf.Length > 0) return RouteCf;
@@ -245,21 +301,11 @@ public static class Sources
     /// The full address for rclone: a plain path for a local source, "remote:path" for a remote
     /// one. The separator of rclone is the forward slash, and for remotes it is the only right one.
     /// </summary>
-    public static string RemotePath(string key, string path)
+    public static string RemotePath(string key, string path) =>
+        Capture(key)?.Address(path) ?? throw new InvalidOperationException(Lang.T("Источник недоступен"));
+
+    static string JoinRemote(string remote, string path)
     {
-        var source = Get(key);
-        if (!source.IsRemote) return path;
-
-        var remote = RouteName(key) switch
-        {
-            // The machine's own forward is older than the jump: it does not depend on whether
-            // MAIN VPS sees its network - the machine holds the channel itself.
-            RouteMain => Rclone.Configured(source.RemoteSsh) ? source.RemoteSsh : source.RemoteDirect,
-            RouteCf => source.RemoteCf,
-            RouteVia => source.RemoteVia,
-            _ => source.Remote,
-        };
-
         var tail = path.Replace('\\', '/');
         // "/" of ssh is not the empty path: "base:" opens the home folder of the user, "base:/" the list of the machine's disks.
         if (tail == "/") return remote + "/";
@@ -443,7 +489,8 @@ public static class Sources
     /// </summary>
     public static string? LocalPath(string key, string path)
     {
-        if (!Get(key).IsRemote) return path.Length > 0 ? path : null;
+        if (!_all.TryGetValue(key, out var source)) return null;
+        if (!source.IsRemote) return path.Length > 0 ? path : null;
         return IsThisMachine(key) ? AsLocal(path) : null;
     }
 

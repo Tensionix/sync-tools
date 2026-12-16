@@ -109,7 +109,7 @@ public static class FormDialog
             body.Children.Add(box);
         }
 
-        // ---- the networks of a tunnel (WG BASE-ROUTER): an address a line - four numbers, then how
+        // ---- the networks of a tunnel (BASE LAN): an address a line - four numbers, then how
         // many addresses it stands for. Buttons instead of a typed mask: "/24" says nothing to the
         // one who sets a tunnel up once a year, "254 addresses" does.
         var routeLines = new List<(TextBox[] Octets, ToggleButton[] Masks)>();
@@ -143,7 +143,7 @@ public static class FormDialog
                 var cut = value.Trim().Split('/');
                 if (cut.Length > 0) address = cut[0].Trim();
                 if (cut.Length > 1 && int.TryParse(cut[1].Trim(), out var typed)) bits = typed;
-                if (bits is not (32 or 24 or 16 or 8)) bits = 32;
+                if (bits is < 1 or > 32) bits = 32;
                 var parts = address.Split('.');
                 var octets = new TextBox[4];
                 for (int i = 0; i < 4; i++)
@@ -192,6 +192,12 @@ public static class FormDialog
                     ToolTip.SetTip(mask, Core.Lang.T(tip));
                     masks.Add(mask);
                     line.Children.Add(mask);
+                }
+                if (!masks.Any(mask => mask.IsChecked == true))
+                {
+                    var custom = new ToggleButton { Content = $"/{bits}", Classes = { "switch" }, Tag = bits, IsChecked = true };
+                    masks.Add(custom);
+                    line.Children.Add(custom);
                 }
                 foreach (var mask in masks)
                     mask.Click += (_, _) => { foreach (var other in masks) other.IsChecked = ReferenceEquals(other, mask); SayRoutes(); };
@@ -303,7 +309,24 @@ public static class FormDialog
         frame[!Border.BorderBrushProperty] = new DynamicResourceExtension("BorderSoft");
 
         cancel.Click += (_, _) => dialog.Close();
-        ok.Click += (_, _) => { result = Collect(); dialog.Close(); };
+        ok.Click += (_, _) =>
+        {
+            var answer = Collect();
+            if (routes is not null && answer.Choice is "up" or "boot")
+            {
+                foreach (var (octets, _) in routeLines)
+                {
+                    if (octets.All(cell => string.IsNullOrWhiteSpace(cell.Text))) continue;
+                    var bad = octets.FirstOrDefault(cell => !byte.TryParse(cell.Text, out _));
+                    if (bad is null) continue;
+                    routesSaid.Text = Core.Lang.T("Заполни все четыре числа адреса или убери строку.");
+                    bad.Focus();
+                    return;
+                }
+            }
+            result = answer;
+            dialog.Close();
+        };
         // The first box the eye meets: a cell of the table stands above the fields.
         dialog.Opened += (_, _) => (cells.Count > 0 ? cells[0].Box : inputs.Count > 0 ? inputs[0].Box : null)?.Focus();
         await dialog.ShowDialog(owner);

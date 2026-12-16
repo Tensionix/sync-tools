@@ -17,7 +17,7 @@
     -Save    writes the keys a session refreshed back into the encrypted clouds.conf of the data.
 
 .EXAMPLE
-    .\Get-Clouds.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -List
+    .\Get-Clouds.ps1 -Root "D:\Data\Audion Backup Example" -List
 #>
 [CmdletBinding()]
 param(

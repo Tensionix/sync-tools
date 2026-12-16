@@ -92,10 +92,10 @@ public static class DataStore
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source + "|" + target)))[..16].ToLowerInvariant();
 
     /// <summary>The --workdir of rclone for the pair; made if it is not there.</summary>
-    public static string PairState(string source, string target)
+    public static string PairState(string source, string target, bool create = true)
     {
         var dir = Path.Combine(BisyncDir, "state", PairId(source, target));
-        Directory.CreateDirectory(dir);
+        if (create) Directory.CreateDirectory(dir);
         return dir;
     }
 

@@ -60,6 +60,20 @@ $stand = Join-Path ([System.IO.Path]::GetTempPath()) ('abk-datafolder-' + [guid]
 try {
     $data = Join-Path $stand 'Audion Backup Stand'
     New-Item -ItemType Directory -Path $data -Force | Out-Null
+    . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
+    $fixture = Join-Path $stand 'AppRoot'
+    $scratch = Join-Path $fixture '._runtime\Audion Backup Lab'
+    $pointer = Join-Path $fixture 'config\profile.json'
+    [void][IO.Directory]::CreateDirectory($scratch)
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $pointer))
+    Test-Step 'без указателя видна единственная соседняя DATA' ((Get-AbkDataRootPath $fixture) -eq $data)
+    foreach ($bad in @($scratch, $fixture, (Join-Path $stand 'missing'))) {
+        [IO.File]::WriteAllText($pointer, (@{dataRoot=$bad} | ConvertTo-Json))
+        $blocked = $false
+        try { $null = Get-AbkDataRootPath $fixture } catch { $blocked = $true }
+        Test-Step 'неверный указатель не подменяется соседней DATA' $blocked
+    }
+    Test-Step 'явный Root остаётся локальным для запуска' ((Get-AbkDataRootPath $fixture -Root $scratch) -eq $scratch)
     # Пустой ssh-конфиг стенда: SECOND VPS в нём нет, настоящий ~\.ssh\config не читается.
     $sshConfig = Join-Path $stand 'ssh_config'
     [System.IO.File]::WriteAllText($sshConfig, '')

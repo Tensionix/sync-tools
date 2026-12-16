@@ -110,7 +110,7 @@ public sealed class SearchFilter
 /// <summary>
 /// The search of the search window. A panel here stands on a far machine or a bucket as often as on
 /// a disk, so the tree is walked by rclone itself - one "lsjson -R" from the place of the panel -
-/// and its answer is read as it comes, a file a line: each is judged by the filter, the finds are
+/// and its JSON array is read as it comes: each file is judged by the filter, the finds are
 /// handed on in batches while the walk goes, СТОП ends rclone. The time narrows the answer on the
 /// side of rclone already (--max-age); everything else is judged here, by the one mask language of
 /// the program.
@@ -120,11 +120,20 @@ public static class SearchRun
     /// <summary>More finds than this is not an answer to read: the walk stops and says so.</summary>
     public const int Limit = 50000;
 
-    public static async Task Run(string target, SearchQuery query, Action<IReadOnlyList<Found>> found, Action<SearchProgress> progress, CancellationToken cancel)
+    sealed record Entry(string? Path, long? Size, string? ModTime, bool IsDir);
+
+    // Search results can later be passed to F5, F6 or F8. Never turn an
+    // absolute path, traversal or a Windows separator into a child of a panel.
+    static bool Relative(string path) => path.IndexOfAny(['\\', '\0', '\r', '\n']) < 0 &&
+        !System.IO.Path.IsPathRooted(path) && !path.Split('/').Any(s => s is "" or "." or "..");
+
+    public static async Task Run(string target, SearchQuery query, Action<IReadOnlyList<Found>> found, Action<SearchProgress> progress,
+        CancellationToken cancel, Rclone.Context? context = null)
     {
         var clock = Stopwatch.StartNew();
         if (Paths.Rclone is not { } exe) { progress(new SearchProgress(0, 0, 0, "", true, clock.Elapsed, Trouble: Lang.T("rclone не найден"))); return; }
-        var filter = new SearchFilter(query);
+        cancel.ThrowIfCancellationRequested();
+        var filter = query.Text.Length == 0 && query.Groups.Count == 0 && query.Age == AgeLimit.None ? null : new SearchFilter(query);
         var info = new ProcessStartInfo(exe)
         {
             UseShellExecute = false, CreateNoWindow = true,
@@ -132,7 +141,7 @@ public static class SearchRun
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = Paths.Root,
         };
-        foreach (var arg in Rclone.BaseArgs()) info.ArgumentList.Add(arg);
+        foreach (var arg in context?.Args ?? Rclone.BaseArgs()) info.ArgumentList.Add(arg);
         foreach (var arg in new[] { "lsjson", "-R", "--files-only", "--no-mimetype" }) info.ArgumentList.Add(arg);
         // The window of the time starts an hour ago, or at midnight of its first calendar day - as the colours of the rows count it.
         if (query.Age != AgeLimit.None)
@@ -143,14 +152,19 @@ public static class SearchRun
             info.ArgumentList.Add($"{(long)Math.Ceiling((now - since).TotalSeconds)}s");
         }
         info.ArgumentList.Add(target);
-        Rclone.SetEnvironment(info, Rclone.Env());
+        Rclone.SetEnvironment(info, context?.Environment ?? Rclone.Env());
 
         Process process;
         try { process = Process.Start(info) ?? throw new InvalidOperationException("no process"); }
         catch (Exception ex) { progress(new SearchProgress(0, 0, 0, "", true, clock.Elapsed, Trouble: ex.Message)); return; }
 
+        void Stop()
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
         using (process)
-        using (cancel.Register(() => { try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { } }))
+        using (cancel.Register(Stop))
         {
             try { process.StandardInput.Close(); } catch { }
             var errors = process.StandardError.ReadToEndAsync();
@@ -168,45 +182,56 @@ public static class SearchRun
                 progress(new SearchProgress(folders.Count, files, hits, folder, done, clock.Elapsed, cut, trouble));
                 told.Restart();
             }
+            string said = "";
+            bool complete = false;
             try
             {
-                while (await process.StandardOutput.ReadLineAsync(cancel) is { } line)
+                // Decode the array incrementally. Its line breaks are not part
+                // of the protocol and truncated JSON is not a successful walk.
+                await foreach (var item in JsonSerializer.DeserializeAsyncEnumerable<Entry>(
+                    process.StandardOutput.BaseStream, cancellationToken: cancel))
                 {
-                    // A file a line: {"Path":"a/b.txt","Name":"b.txt","Size":3,"ModTime":"…","IsDir":false},
-                    var text = line.Trim().TrimEnd(',');
-                    if (text.Length < 2 || text[0] != '{') continue;
+                    cancel.ThrowIfCancellationRequested();
+                    if (item?.Path is not { } rel || !Relative(rel)) throw new JsonException();
+                    if (item.IsDir) continue;
                     files++;
-                    try
+                    DateTime? when = DateTimeOffset.TryParse(item.ModTime, out var stamp) ? stamp.LocalDateTime : null;
+                    var one = new Found(rel, item.Size ?? -1, when);
+                    folder = one.Folder;
+                    folders.Add(folder);
+                    if (filter == null || filter.Passes(one.Name, when))
                     {
-                        using var doc = JsonDocument.Parse(text);
-                        var item = doc.RootElement;
-                        var rel = item.GetProperty("Path").GetString() ?? "";
-                        DateTime? when = null;
-                        if (item.TryGetProperty("ModTime", out var m) && m.GetString() is { Length: > 0 } stamp && DateTimeOffset.TryParse(stamp, out var parsed))
-                            when = parsed.LocalDateTime;
-                        var one = new Found(rel, item.TryGetProperty("Size", out var s) ? s.GetInt64() : -1, when);
-                        folder = one.Folder;
-                        folders.Add(folder);
-                        if (rel.Length > 0 && filter.Passes(one.Name, when)) { batch.Add(one); hits++; }
+                        if (hits == Limit) { cut = true; break; }
+                        batch.Add(one);
+                        hits++;
                     }
-                    catch (JsonException) { }
-                    if (hits >= Limit) { cut = true; break; }
                     if (told.ElapsedMilliseconds >= 200) Hand(done: false);
                 }
+                complete = !cut;
             }
-            catch (OperationCanceledException) { }
-            if (cut) { try { process.Kill(entireProcessTree: true); } catch { } }
-            try { await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
-            string said = "";
-            // Stopped by hand or by the limit is not a failure; a walk that ended by itself with a code is.
-            if (!cancel.IsCancellationRequested && !cut && process.HasExited && process.ExitCode != 0)
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is JsonException or System.IO.IOException)
+            {
+                said = Lang.T("Не удалось прочитать список файлов целиком.");
+            }
+            finally
+            {
+                if (!complete || cancel.IsCancellationRequested) Stop();
+                try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (TimeoutException)
+                {
+                    Stop();
+                    said = Lang.T("Не удалось прочитать список файлов целиком.");
+                }
+            }
+            if (!cancel.IsCancellationRequested && !cut && complete && process.HasExited && process.ExitCode != 0)
             {
                 try { said = (await errors.WaitAsync(TimeSpan.FromSeconds(2))).Trim(); } catch { }
                 said = said.Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? Lang.F("rclone: код {0}", process.ExitCode);
                 // "2026/10/04 20:17:52 NOTICE: Failed to lsjson with 18 errors: last error was: …" - the date and the level are not the news.
                 said = Regex.Replace(said, @"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} [A-Z]+\s*:\s*", "");
             }
-            Hand(done: true, said);
+            Hand(done: true, cancel.IsCancellationRequested ? "" : said);
         }
     }
 }

@@ -78,6 +78,16 @@ public static class DataRoot
     }
 #endif
 
+    static bool CanPersist(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path)) return false;
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string scratch = Path.Combine(Paths.Root, "._runtime");
+        return !full.Equals(Paths.Root, StringComparison.OrdinalIgnoreCase)
+            && !full.Equals(scratch, StringComparison.OrdinalIgnoreCase)
+            && !full.StartsWith(scratch + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     static string Find()
     {
         Pointed = false;
@@ -100,14 +110,15 @@ public static class DataRoot
             if (File.Exists(Paths.ProfileFile))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(Paths.ProfileFile));
-                if (doc.RootElement.TryGetProperty("dataRoot", out var said) && said.GetString() is { Length: > 0 } path && Directory.Exists(path))
+                if (doc.RootElement.TryGetProperty("dataRoot", out var said) && said.GetString() is { Length: > 0 } path && CanPersist(path))
                 {
                     Pointed = true;
-                    return path;
+                    return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
                 }
+                return Path.Combine(Paths.Root, NotSelected);
             }
         }
-        catch { }
+        catch { return Path.Combine(Paths.Root, NotSelected); }
 
         var near = Path.GetDirectoryName(Paths.Root);
         if (near is null || !Directory.Exists(near)) return Path.Combine(Paths.Root, NotSelected);
@@ -130,18 +141,22 @@ public static class DataRoot
         var here = picked.TrimEnd('\\', '/');
         for (int step = 0; step < 4; step++)
         {
-            if (Path.GetFileName(here).StartsWith("Audion Backup", StringComparison.OrdinalIgnoreCase)) break;
+            if (Path.GetFileName(here).StartsWith("Audion Backup", StringComparison.OrdinalIgnoreCase)) return here;
             var up = Path.GetDirectoryName(here);
             if (string.IsNullOrEmpty(up)) break;
             here = up;
         }
-        return here;
+        return Path.TrimEndingDirectorySeparator(picked);
     }
 
     /// <summary>Writes the pointer: the folder and its name, no secret in either.</summary>
     public static bool Choose(string folder)
     {
+        // A test executable nested under the project can discover the live root.
+        // Only the installed window may change its pointer. -Root stays per-process.
+        if (!Paths.Released || !CanPersist(folder)) return false;
         var root = Resolve(folder);
+        if (!CanPersist(root)) return false;
         var text = JsonSerializer.Serialize(new { dataRoot = root, profile = Path.GetFileName(root) },
             new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         if (!SafeFile.Write(Paths.ProfileFile, text)) return false;

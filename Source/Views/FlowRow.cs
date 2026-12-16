@@ -6,8 +6,7 @@ using Avalonia.Controls;
 namespace AudionSyncTools.Views;
 
 /// <summary>
-/// A row of buttons that goes on to the next line when it runs out of width - the sources of a
-/// panel, the groups of a section. WrapPanel breaks the row twice, once while measuring and once
+/// A row of buttons that goes on to the next line when it runs out of width. WrapPanel breaks the row twice, once while measuring and once
 /// while arranging, and at 150 % the two widths differ by a fraction of a pixel: on the edge it
 /// measured one line and arranged two, and the second line was cut off (or the other way round,
 /// an empty line stayed under the buttons). Here the breaks are found once, while measuring, and
@@ -26,11 +25,7 @@ public sealed class FlowRow : Panel
 
     public static readonly StyledProperty<bool> CenterLinesProperty = AvaloniaProperty.Register<FlowRow, bool>(nameof(CenterLines));
 
-    /// <summary>
-    /// The lines stand in the middle of the width as one block: all of them start under one
-    /// another, at the left edge of the widest. Each line centred on its own made a ragged
-    /// stair of the group captions of SETUP.
-    /// </summary>
+    /// <summary>Centre each line independently, ignoring the margins at its outside edges.</summary>
     public bool CenterLines
     {
         get => GetValue(CenterLinesProperty);
@@ -78,14 +73,23 @@ public sealed class FlowRow : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double y = 0, widest = 0;
-        foreach (var line in _lines) widest = Math.Max(widest, line.Width);
-        double left = CenterLines ? Math.Max(0, Math.Round((finalSize.Width - widest) / 2)) : 0;
+        double y = 0;
         for (int n = 0; n < _lines.Count; n++)
         {
-            var (first, _, height) = _lines[n];
+            var (first, width, height) = _lines[n];
             int end = n + 1 < _lines.Count ? _lines[n + 1].First : Children.Count;
-            double x = left;
+            double x = 0;
+            if (CenterLines)
+            {
+                while (first < end && !Children[first].IsVisible) first++;
+                while (end > first && !Children[end - 1].IsVisible) end--;
+                if (first < end)
+                {
+                    var before = Children[first].Margin.Left;
+                    var after = Children[end - 1].Margin.Right;
+                    x = Math.Round((finalSize.Width - width + after - before) / 2);
+                }
+            }
             for (int i = first; i < end; i++)
             {
                 var child = Children[i];

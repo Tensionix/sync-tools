@@ -30,7 +30,7 @@
     and must be quick. This one is asked at the start of the window and by its button.
 
 .EXAMPLE
-    .\Get-StateSummary.ps1 -Root "E:\TOOLS\Audion Backup Laptop"
+    .\Get-StateSummary.ps1 -Root "D:\Data\Audion Backup Example"
 #>
 [CmdletBinding()]
 param(

@@ -153,7 +153,11 @@ if "!STEP_ERROR!"=="0" (
   )
 )
 if "!STEP_ERROR!"=="0" (
-  for %%F in ("AudionSyncTools.exe" "AudionPs.exe" "config\i18n.json" "config\bars.json" "Modules\Microsoft.PowerShell.Management") do (
+  "!DOTNET!" publish "%BASE_DIR%\GateClient\BaseGate.csproj" -c Release -o "!STAGE!\Gate" --nologo
+  if errorlevel 1 set "STEP_ERROR=1"
+)
+if "!STEP_ERROR!"=="0" (
+  for %%F in ("Gate\AudionBaseGate.exe" "AudionSyncTools.exe" "AudionPs.exe" "config\i18n.json" "config\bars.json" "Modules\Microsoft.PowerShell.Management") do (
     if not exist "!STAGE!\%%~F" (
       echo [ERROR] %%~F is missing in the build.
       set "STEP_ERROR=1"

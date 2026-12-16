@@ -19,6 +19,17 @@
     грузят, а знать ответ должны одинаково.
 #>
 
+# A profile may be prepared before its folder exists. Check existence separately on read.
+function Test-AbkProfileLocation {
+    param([string]$AppRoot, [string]$DataRoot)
+    if ($DataRoot -notmatch '^(?:[a-z]:[\\/]|[\\/]{2})') { return $false }
+    $folder = [IO.Path]::GetFullPath($DataRoot).TrimEnd('\')
+    $program = [IO.Path]::GetFullPath($AppRoot).TrimEnd('\')
+    $scratch = Join-Path $program '._runtime'
+    return ($folder -ne $program -and $folder -ne $scratch -and
+        !$folder.StartsWith($scratch + '\', [StringComparison]::OrdinalIgnoreCase))
+}
+
 function Get-AbkDataRootPath {
     param(
         [Parameter(Mandatory)][string]$AppRoot,
@@ -28,7 +39,7 @@ function Get-AbkDataRootPath {
     )
 
     if ($Root) {
-        if (-not (Test-Path -LiteralPath $Root)) {
+        if (-not (Test-Path -LiteralPath $Root -PathType Container)) {
             throw "папка данных не найдена: $Root"
         }
         return (Resolve-Path -LiteralPath $Root).Path
@@ -39,8 +50,11 @@ function Get-AbkDataRootPath {
         try {
             $kept = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
             $said = [string]$kept.dataRoot
-            if ($said -and (Test-Path -LiteralPath $said)) { return $said }
+            if ((Test-AbkProfileLocation $AppRoot $said) -and (Test-Path -LiteralPath $said -PathType Container)) {
+                return [IO.Path]::GetFullPath($said)
+            }
         } catch { }
+        throw 'Сохранённая DATA недоступна или недопустима. Выбери папку данных в SETUP.'
     }
 
     $near = Split-Path -Parent $AppRoot
@@ -95,4 +109,47 @@ function Get-AbkWorkPath {
         [string]$DataRoot
     )
     Join-Path (Resolve-AbkWorkRoot -AppRoot $AppRoot -DataRoot $DataRoot) $Rel
+}
+
+# Read only the selected machine's list. Parse all rows before emitting anything:
+# a malformed tail must never turn into a partial firewall or tunnel policy.
+function Get-AbkNetworkList {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$DataRoot,
+        [Parameter(Mandatory)][ValidateSet('SSH','WG')][string]$Kind,
+        [switch]$DisplayOnly
+    )
+    $relative = if ($Kind -eq 'SSH') { 'Tunnel\RemoteDesktop\config\trusted-networks.txt' } else { 'Tunnel\WG\routes.txt' }
+    $file = Join-Path $DataRoot $relative
+    $nets = [Collections.Generic.List[string]]::new()
+    if ([IO.File]::Exists($file)) {
+        $number = 0
+        foreach ($line in [IO.File]::ReadAllLines($file)) {
+            $number++
+            foreach ($value in (($line -split '#',2)[0] -split '[\s,;]+')) {
+                if (!$value) { continue }
+                if ($value -notmatch '\A((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:/([1-9]|[12][0-9]|3[0-2]))?\z') {
+                    throw "Invalid IPv4 CIDR in DATA\$relative (line $number)."
+                }
+                $address = $Matches[1]
+                $bits = if ($Matches[2]) { [int]$Matches[2] } else { 32 }
+                $ip = $null
+                if (![ipaddress]::TryParse($address,[ref]$ip) -or $ip.ToString() -cne $address) {
+                    throw "Invalid IPv4 address in DATA\$relative (line $number)."
+                }
+                $bytes = $ip.GetAddressBytes()
+                [array]::Reverse($bytes)
+                if ([BitConverter]::ToUInt32($bytes,0) % ([long]1 -shl (32-$bits))) {
+                    throw "Expected a network address or /32 in DATA\$relative (line $number)."
+                }
+                $cidr = "$address/$bits"
+                if (!$nets.Contains($cidr)) { $nets.Add($cidr) }
+            }
+        }
+    }
+    if (!$nets.Count -and !($DisplayOnly -and $Kind -eq 'WG')) {
+        throw "Fill DATA\$relative with your IPv4 networks first (one CIDR per line)."
+    }
+    return $nets.ToArray()
 }

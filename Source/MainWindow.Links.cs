@@ -42,6 +42,7 @@ public partial class MainWindow
         using var pending = Pending();
         var panel = _active;
         // The list of open paths is asked of the bucket and takes seconds; the links are of the place the panel stands in now.
+        if (!Ready(panel)) return;
         var place = Place.Of(panel);
         var remote = Sources.Get(panel.SourceKey).Remote;
         var bucket = Regex.Match(remote, "^r2:([^/]+)") is { Success: true } hit ? hit.Groups[1].Value : "";

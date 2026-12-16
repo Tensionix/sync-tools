@@ -83,6 +83,41 @@ public static class Rclone
         return new Job { Title = title, Exe = Paths.Rclone ?? "rclone", Args = args, Env = Env(), Refresh = refresh, OnSuccess = onSuccess };
     }
 
+    // A drive letter alone is not an identity. Some SFTP servers provide no
+    // object ID. Keep that distinct from an unreadable or missing root.
+    public sealed record Drive(string Address, string? Id, bool Available)
+    {
+        public static async Task<Drive?> Capture(Sources.Binding binding, string path, CancellationToken cancel)
+        {
+            if (binding.Source.Probe.Length == 0 || !Regex.IsMatch(path, @"^/[A-Za-z]:(/|$)")) return null;
+            return await Read(binding.Address(path[..3] + "/"), cancel, new Context(null));
+        }
+
+        static async Task<Drive> Read(string root, CancellationToken cancel, Context context)
+        {
+            var answer = await Run(["lsjson", root, "--stat", "--no-mimetype", "--no-modtime"], 15, cancel, context);
+            cancel.ThrowIfCancellationRequested();
+            if (answer.Code == 0 && !answer.TimedOut)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(answer.Output);
+                    var item = doc.RootElement;
+                    if (item.TryGetProperty("IsDir", out var dir) && dir.GetBoolean())
+                    {
+                        var id = item.TryGetProperty("ID", out var value) ? value.GetString() : null;
+                        return new(root, string.IsNullOrWhiteSpace(id) ? null : id, true);
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
+            }
+            return new(root, null, false);
+        }
+
+        public bool Matches(CancellationToken cancel, Context context) =>
+            Available && this == Read(Address, cancel, context).GetAwaiter().GetResult();
+    }
+
     public sealed record Answer(int Code, string Output, string Errors, bool TimedOut);
 
     /// <summary>The questions still waiting for an answer: a listing, the free space of a machine that is silent.</summary>
@@ -105,7 +140,17 @@ public static class Rclone
     /// and both streams are read while the process runs: a redirected stream left unread fills
     /// its buffer and the process stands still for ever.
     /// </summary>
-    public static async Task<Answer> Run(IEnumerable<string> operation, int timeoutSeconds, CancellationToken cancel)
+    public sealed class Context
+    {
+        public readonly List<string> Args = BaseArgs();
+        public readonly Dictionary<string, string> Environment = Env();
+        public Context(IEnumerable<KeyValuePair<string, string>>? roads)
+        {
+            if (roads != null) foreach (var (key, value) in roads) Environment[key] = value;
+        }
+    }
+
+    public static async Task<Answer> Run(IEnumerable<string> operation, int timeoutSeconds, CancellationToken cancel, Context? context = null)
     {
         if (Paths.Rclone is not { } exe) return new Answer(-1, "", Lang.T("rclone не найден"), false);
         var info = new ProcessStartInfo(exe)
@@ -119,9 +164,9 @@ public static class Rclone
             StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = Paths.Root,
         };
-        foreach (var arg in BaseArgs()) info.ArgumentList.Add(arg);
+        foreach (var arg in context?.Args ?? BaseArgs()) info.ArgumentList.Add(arg);
         foreach (var arg in operation) info.ArgumentList.Add(arg);
-        SetEnvironment(info, Env());
+        SetEnvironment(info, context?.Environment ?? Env());
 
         Process process;
         try { process = Process.Start(info) ?? throw new InvalidOperationException("no process"); }

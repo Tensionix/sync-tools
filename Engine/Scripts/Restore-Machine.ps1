@@ -4,8 +4,11 @@ param([string]$Root, [switch]$Check, [switch]$RestoreConfig, [switch]$SkipProbe,
     # MIRROR: C: becomes exactly what DATA describes (Engine\RestoreMirror.ps1).
     [switch]$Mirror,
     # MIRROR without questions: UAC is requested once, logins are only reported.
-    [switch]$NoPrompt, [string]$ResultPath)
+    [switch]$NoPrompt, [string]$ResultPath, [switch]$UserOnly)
 $ErrorActionPreference = 'Stop'
+if ($UserOnly -and ($Mirror -or $RestoreConfig)) {
+    throw 'UserOnly cannot be combined with Mirror or RestoreConfig'
+}
 $AppRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $AppRoot 'Engine\DataRoot.ps1')
 . (Join-Path $AppRoot 'Engine\BeaconLifecycle.ps1')
@@ -78,6 +81,8 @@ try {
     $targets = Join-Path $data 'Tunnel\RemoteDesktop\config\targets.json'
     if (-not (Test-Path -LiteralPath $targets)) { throw 'Select the existing machine DATA folder: targets.json is missing' }
     $null = [IO.File]::ReadAllText($targets) | ConvertFrom-Json
+    # Reject an incomplete machine policy before MIRROR moves any profile files.
+    if (!$UserOnly) { $null = Get-AbkNetworkList -DataRoot $data -Kind SSH }
     if ($Check) {
         Invoke-RestoreStep 'Engine\Scripts\Import-AudionKeys.ps1' @('-Root', $data, '-Check', '-NoPause')
         if ($Mirror) {
@@ -92,6 +97,10 @@ try {
             if (Test-LegacyTask) { Write-Host ('  scheduled task: ' + $LegacyTask) }
             Write-Host 'MIRROR: administrators_authorized_keys = CLIENTS exactly; SSHD host keys = Tunnel\SSHD'
             Write-Host 'MIRROR: then Cloudflare Access sign-in and missing router passwords, waiting for you'
+        }
+        if ($UserOnly) {
+            Write-Host 'Plan: IMPORT KEYS -> SSHD unchanged -> enabled SSH TUN Startup -> route checks'
+            exit 0
         }
         Write-Host 'Plan: IMPORT KEYS -> SSHD identity/service/access -> enabled SSH TUN Startup -> route checks'
         $store = Join-Path $data 'Tunnel\SSHD'
@@ -151,7 +160,10 @@ try {
     }
     Write-Host (Repair-AbkRestoreDataPaths -DataRoot $data -SshDirectory (Join-Path $HOME '.ssh'))
     $restoreStage = 'sshd'
-    if ($Mirror) {
+    if ($UserOnly) {
+        $sshdSkipped = $true
+        Write-Host 'SSHD: unchanged in user mode'
+    } elseif ($Mirror) {
         $sshd = Invoke-MirrorSshd -Backup $backup
         if ($null -eq $sshd) {
             $sshdSkipped = $true

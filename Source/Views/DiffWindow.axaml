@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AudionSyncTools.Views.DiffWindow" x:CompileBindings="False"
+        Width="790" Height="462" MinWidth="530" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextMain}"
+        FontFamily="{DynamicResource FontUi}" FontSize="13">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="14" RowSpacing="9">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Border Classes="pathbadge">
+                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                    <TextBlock Classes="left" Text="←" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="LeftPath" Grid.Column="1" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="pathbadge">
+                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                    <TextBlock Classes="right" Text="→" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="RightPath" Grid.Column="1" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            <CheckBox x:Name="HideEqual" Grid.Column="1" Margin="8,0,0,0"/>
+        </Grid>
+        <Border Grid.Row="2" Classes="listbg"/>
+        <DataGrid Grid.Row="2" x:Name="Results" Classes="panel" AutoGenerateColumns="False"
+                  IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
+                  SelectionMode="Single" HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="154" SortMemberPath="Status">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Status}" ToolTip.Tip="{Binding Detail}"
+                                Classes.diff-left="{Binding IsLeft}" Classes.diff-right="{Binding IsRight}"
+                                Classes.diff-warn="{Binding Differs}" Classes.diff-error="{Binding Failed}"
+                                Classes.diff-ok="{Binding Equal}" Classes.muted="{Binding Unchecked}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="*" MinWidth="140" SortMemberPath="Path">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Width="96" Binding="{Binding LeftText}" CanUserSort="False"/>
+                <DataGridTextColumn Width="96" Binding="{Binding RightText}" CanUserSort="False"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="3" x:Name="Detail" MinHeight="36" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" MaxLines="2"/>
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="Hint" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+            <Button x:Name="Verify" Grid.Column="1" Classes="small" MinHeight="30"/>
+            <Button x:Name="Done" Grid.Column="2" Classes="small" MinHeight="30" IsCancel="True"/>
+        </Grid>
+    </Grid>
+</Window>

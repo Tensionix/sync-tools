@@ -285,6 +285,9 @@ config/trace.xml
 # folder by its name: for two days these files lived in the working folder alone.
 !Source/Tools/
 # What a build leaves: the caches of dotnet and the published program with its PowerShell.
+!GateClient/BaseGate.ico
+GateClient/bin/
+GateClient/obj/
 Source/bin/
 Source/obj/
 Source/Ps/bin/
@@ -294,3 +297,7 @@ App/
 # Offline rollback binaries only. Machine state and secrets belong in DATA.
 Recovery/
 config/terminal/
+# Machine network settings belong to DATA only.
+trusted-networks.txt
+/Tunnel/WG/routes.txt
+/Tunnel/RemoteDesktop/config/diagnostics.json

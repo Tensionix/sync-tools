@@ -226,18 +226,10 @@ function Test-SshdAnswers {
     return $false
 }
 
-# Свои сети: домашние подсети за домашний роутер, плечи SECOND VPS и сеть WG-сервера
-# роутера. Из них к машине ходят; всё остальное порт не увидит.
-$TrustedNets = @(
-    '192.168.10.0/24',  # сеть BASE, основная
-    '192.168.2.0/24',   # сеть BASE, вторая
-    '192.168.5.0/24',   # сеть HOME (деревня)
-    '10.11.0.0/24',     # плечо SECOND VPS <-> BASE
-    '10.10.0.0/24',     # плечо SECOND VPS <-> HOME
-    '10.12.0.0/24',     # WG SECOND VPS <-> роутер на работе
-    '192.168.15.0/24',  # сеть роутера на работе
-    '172.16.6.0/24'     # клиенты WG-сервера роутера BASE
-)
+# Validate before UAC, service changes or key recovery. Pin the selected DATA across UAC.
+if (!$Check -and !$Remove -and !$Anywhere) {
+    $TrustedNets = @(Get-AbkNetworkList -DataRoot $DataRoot -Kind SSH)
+}
 
 $RuleName = 'Audion Remote Files (SSH 22)'
 
@@ -300,7 +292,7 @@ if (-not $Check -and -not (Test-Admin)) {
     $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-Elevated')
     if ($Remove)   { $argList += '-Remove' }
     if ($Anywhere) { $argList += '-Anywhere' }
-    if ($Root) { $argList += @('-Root', ('"' + ($Root -replace '(\\+)$', '$1$1') + '"')) }
+    if ($DataRoot) { $argList += @('-Root', ('"' + ($DataRoot -replace '(\\+)$', '$1$1') + '"')) }
     if ($Mirror) { $argList += '-Mirror' }
     if ($MirrorBackup) { $argList += @('-MirrorBackup', ('"' + ($MirrorBackup -replace '(\\+)$', '$1$1') + '"')) }
     if ($LogPath) { $argList += @('-LogPath', ('"' + $LogPath + '"')) }

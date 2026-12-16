@@ -22,7 +22,17 @@
                     CornerRadius="6" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left">
                 <TextBlock x:Name="BadgeText" Foreground="#ff9a55" FontWeight="SemiBold" TextWrapping="Wrap"/>
             </Border>
-            <StackPanel x:Name="Lines"/>
+            <Button x:Name="PlanToggle" IsVisible="False" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+            <ListBox x:Name="PlanRows" IsVisible="False" Height="218" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding .}" TextWrapping="Wrap" FontSize="12"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <ScrollViewer x:Name="Overview" MaxHeight="242" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Lines"/>
+            </ScrollViewer>
             <TextBox x:Name="Input" IsVisible="False" Margin="0,12,0,0" Classes="masks"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
                 <Button x:Name="CancelButton" Content="ОТМЕНА" MinWidth="118" MinHeight="30" Margin="0,0,9,0" IsCancel="True"/>

@@ -83,16 +83,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# --- Что считается домом -----------------------------------------------------
-# Две подсети за домашний роутер плюс сеть самого WG-сервера роутера. Всё остальное
-# туннель не трогает.
-# Что заворачивать в туннель, решает файл routes.txt рядом с конфигами: одна
-# сеть на строку, решётка - комментарий. В коде остаётся лишь умолчание, с
-# которым программа выросла: у другого человека сети другие, а на чужой машине
-# они могут пересечься с местной - и тогда в туннель уедет её собственная сеть
-# вместе с принтерами и общими папками.
-$DefaultNets = @('192.168.10.0/24')
-
+# Split tunnel networks live in DATA, in Tunnel\WG\routes.txt.
 # По чему проверяется, что путь действительно открылся: стационар BASE и сам
 # роутер. Адреса - из targets.json (поле lan), ниже, когда известна папка config.
 
@@ -117,27 +108,14 @@ try {
 # Внутри конфига закрытый ключ этой машины, поэтому лежит он не в папке
 # программы, а в данных - рядом со складом ssh. Папка данных у каждой машины
 # своя и копией программы не уезжает.
-$TunnelRoot  = Split-Path $Here -Parent                      # ...\Tunnel
-. (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\DataRoot.ps1')
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\Secrets.ps1')
 . (Join-Path (Split-Path -Parent $TunnelRoot) 'Engine\Routes.ps1')
-$DataRoot = Get-AbkDataRootPath -AppRoot (Split-Path -Parent $TunnelRoot) -Root $Root
 $KeyDir      = Join-Path $DataRoot 'Tunnel\WG'
-$RoutesFile  = Join-Path $KeyDir 'routes.txt'
-
+$RoutesFile = Join-Path $KeyDir 'routes.txt'
 $HomeNets = @()
-if (Test-Path -LiteralPath $RoutesFile) {
-    foreach ($line in (Get-Content -LiteralPath $RoutesFile)) {
-        # Разделителем может оказаться что угодно: файл правят и рукой, и
-        # окном. Строка «192.168.1.0/24 192.168.2.0/24» уехала бы в конфиг
-        # целиком, и WireGuard её не понял бы.
-        foreach ($net in (($line -split '#')[0] -split '[\s,;]+')) {
-            $clean = $net.Trim()
-            if ($clean) { $HomeNets += $clean }
-        }
-    }
+if (!$Install -and !$Check -and !$Remove -and !$FullTunnel) {
+    $HomeNets = @(Get-AbkNetworkList -DataRoot $DataRoot -Kind WG)
 }
-if (-not $HomeNets.Count) { $HomeNets = $DefaultNets }
 $TunConf     = Join-Path $KeyDir "$Name.conf"
 $ServiceName = "WireGuardTunnel`$$Name"
 
@@ -356,7 +334,7 @@ if (-not $Check -and -not (Test-Admin)) {
     # Выбранную папку передаём дальше: повышенный процесс ищет её заново,
     # и рядом их может оказаться несколько - тогда он либо остановится с
     # вопросом, либо (до этой правки) взял бы чужую.
-    if ($Root) { $argList += @('-Root', ('"' + ($Root -replace '(\\+)$', '$1$1') + '"')) }
+    if ($DataRoot) { $argList += @('-Root', ('"' + ($DataRoot -replace '(\\+)$', '$1$1') + '"')) }
     if ($From)       { $argList += @('-From', "`"$From`"") }
     if ($FullTunnel) { $argList += '-FullTunnel' }
     if ($Remove)     { $argList += '-Remove' }
@@ -615,7 +593,7 @@ if (-not ($lines -match '^\s*PrivateKey')) {
 $allowed = if ($FullTunnel) { '0.0.0.0/0' } else { $HomeNets -join ', ' }
 
 # Если адрес самой машины попадает в то, что мы заворачиваем, - её сеть уедет
-# в туннель. Так и бывает в большой сети вроде 192.168.0.0/16: туннель забирает
+# в туннель. Так и бывает в большой сети вроде 192.0.2.0/24: туннель забирает
 # из неё подсети, и пропадают принтеры и общие папки.
 if (-not $FullTunnel) {
     $ipToNum = {

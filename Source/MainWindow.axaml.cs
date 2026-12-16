@@ -56,7 +56,10 @@ public partial class MainWindow : Window
         WireTop();
         ApplyLook();
         WireRoutes();
+        WireRibbon();
         WirePanels();
+        LeftPanel.ShowFullPath(_settings.ShowFullPath);
+        RightPanel.ShowFullPath(_settings.ShowFullPath);
         WireJobs();
         WireActions();
         WireFiles();
@@ -92,6 +95,8 @@ public partial class MainWindow : Window
             return;
         }
         SaveWindow();
+        _walk?.Cancel();
+        ClearComparison();
         _search?.Close();
         _jobs.StopForClose();
         Rclone.StopAll();
@@ -150,6 +155,8 @@ public partial class MainWindow : Window
     {
         OpenInitialSection();
         Lang.Walk(this);
+        UpdateRouteChoice();
+        ApplyButtonRow();
         Journal.Add(Lang.F("программа: {0}", Paths.Root));
         if (DataRoot.Chosen) Journal.Add(Lang.F("данные: {0}", DataRoot.Path_));
         else if (DataRoot.Named.Length > 0) Journal.Add(Lang.F("[окно] папка данных из -Root не найдена: {0}", DataRoot.Named));
@@ -202,17 +209,11 @@ public partial class MainWindow : Window
             }
             var button = new ToggleButton
             {
-                Classes = { "switch", "section" },
+                Classes = { "switch" },
                 Tag = section.Key,
-                Content = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock { Text = section.Title, HorizontalAlignment = HorizontalAlignment.Center },
-                        new TextBlock { Text = section.Hint, Classes = { "hint" } },
-                    },
-                },
+                Content = section.Title,
             };
+            ToolTip.SetTip(button, section.Hint);
             button.Click += (_, _) => SetSection(section.Key, openPanels: true);
             SectionRow.Children.Add(button);
             _sectionButtons[section.Key] = button;
@@ -355,11 +356,13 @@ public partial class MainWindow : Window
     {
         var before = Sources.SectionOf(_section);
         var section = Sources.SectionOf(key);
+        if (_section != section.Key) _ribbonOpen = false;
         _section = section.Key;
         if (_settingsOpen) ToggleSettings(false);
         foreach (var (name, button) in _sectionButtons) button.IsChecked = name == _section;
         PinButton.Classes.Set("on", _settings.PinnedMode == _section);
         BuildBar(_section);
+        UpdateRibbon();
         PaintRecoveryResult();
         Lang.Walk(BarFrame);
         UpdateTerminalCaption();
@@ -401,6 +404,14 @@ public partial class MainWindow : Window
         // The panels were built before the settings were read: their columns take the width of the mode now.
         LeftPanel.FitColumns();
         RightPanel.FitColumns();
+        SizeChanged += (_, e) =>
+        {
+            if ((e.NewSize.Height < CompactHeight) != (e.PreviousSize.Height < CompactHeight)) ApplyButtonRow();
+        };
+        ActionHost.SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width != e.PreviousSize.Width) ApplyButtonRow();
+        };
         ApplyButtonRow();
 
         LangButton.Content = Lang.Code == "ru" ? "EN" : "RU";
@@ -444,6 +455,7 @@ public partial class MainWindow : Window
     {
         _settings.FontStep = step;
         App.SetFontStep(step);
+        ApplyButtonRow();
         LeftPanel.FitColumns();
         RightPanel.FitColumns();
         if (save) _settings.Save();
@@ -470,6 +482,8 @@ public partial class MainWindow : Window
         bool settings = _settingsOpen;
         SetSection(_section, openPanels: false);
         Lang.Walk(this);
+        UpdateRouteChoice();
+        ApplyButtonRow();
         ResetMaskWindow();
         // The hints of the dots are words too.
         PaintState();
@@ -600,16 +614,26 @@ public partial class MainWindow : Window
         MidUp.Click += (_, _) => { _active.Up(); _active.FocusList(); };
         MidReload.Click += (_, _) => { _active.ReloadNow(); _active.FocusList(); };
         WireMasks();
-        MidSearch.Click += (_, _) => OpenSearch();
+        MidSearch.Click += (_, _) => { if (Ctrl) ToggleFlat(); else OpenSearch(); };
+        MidCompare.Click += (_, _) => ComparePanels();
         MidSwap.Click += (_, _) => SwapPanels();
         MidNames.Click += (_, _) => CopyNames(full: false);
         MidPaths.Click += (_, _) => CopyNames(full: true);
         MidRoutes.Click += (_, _) => ShowRouteBoard();
-        MidPower.Click += (_, _) => Act("VpnPowerButton", "WG BASE-ROUTER");
+        MidPower.Click += (_, _) => Act("VpnPowerButton", "BASE LAN");
         foreach (var panel in new[] { LeftPanel, RightPanel })
         {
+            panel.ListingInvalidated += ClearComparison;
             panel.Activated += p => SetActive(p);
             panel.TerminalAsked += TerminalHere;
+            panel.MachineTerminalAsked += OpenTerminal;
+            panel.RouteFailed += failed =>
+            {
+                var other = failed == LeftPanel ? RightPanel : LeftPanel;
+                other.UpdateSourceCaptions();
+                if (other.SourceKey == failed.SourceKey) other.CheckLocation();
+                ShowProbeSummary();
+            };
             panel.Proven += p => { Prove(p.SourceKey); UpdateDots(); };
         }
         SetActive(LeftPanel);
@@ -619,6 +643,7 @@ public partial class MainWindow : Window
 
     void SetActive(FilePanel panel)
     {
+        if (_active != panel) _walk?.Cancel();
         _active = panel;
         LeftPanel.SetActive(panel == LeftPanel);
         RightPanel.SetActive(panel == RightPanel);
@@ -626,18 +651,17 @@ public partial class MainWindow : Window
 
     FilePanel Other => _active == LeftPanel ? RightPanel : LeftPanel;
 
-    /// <summary>The panels change places: what each shows - the source and the folder. Nothing else is kept in a panel.</summary>
+    /// <summary>The panels change places: their sources, folder tabs and navigation history.</summary>
     void SwapPanels()
     {
-        string leftKey = LeftPanel.SourceKey, leftPath = LeftPanel.Path, rightKey = RightPanel.SourceKey, rightPath = RightPanel.Path;
-        LeftPanel.Open(rightKey, rightPath);
-        RightPanel.Open(leftKey, leftPath);
+        LeftPanel.SwapLocations(RightPanel);
         _active.FocusList();
     }
 
     /// <summary>The names, or the full addresses as rclone reads them, of what is marked - one per line.</summary>
     async void CopyNames(bool full)
     {
+        if (!Ready(_active)) return;
         var rows = _active.Selection();
         if (rows.Count == 0 || Clipboard is not { } clipboard) return;
         var lines = rows.Select(r => full ? Sources.RemotePath(_active.SourceKey, Sources.Child(_active.Path, r.Name)) : r.Name);
@@ -652,7 +676,19 @@ public partial class MainWindow : Window
         // masks stopped a running transfer and dropped its queue without a word - while closing
         // the window in the same state asks first.
         if (e.Source is TextBox) return;
+        if (e.Key == Key.Escape && _walk is { IsCancellationRequested: false })
+        {
+            _walk.Cancel();
+            e.Handled = true;
+            return;
+        }
         // Esc while a job runs is СТОП - before any other use of Esc in the panels, as in Audion Disk Tools.
+        if (e.Key == Key.Escape && _planning != null)
+        {
+            _planning.Cancel();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && _jobs.Running)
         {
             _jobs.Stop();
@@ -662,6 +698,20 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && _settingsOpen) { ToggleSettings(false); e.Handled = true; return; }
         if (_settingsOpen) return;
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (ctrl && !alt && e.Key is Key.T or Key.W or Key.Tab)
+        {
+            if (e.Key == Key.T) _active.NewFolderTab();
+            else if (e.Key == Key.W) _active.CloseFolderTab();
+            else _active.CycleFolderTab(shift ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
+        if (ctrl && e.Key == Key.F1 && RibbonControls.IsVisible)
+        {
+            ToggleRibbon();
+            e.Handled = true;
+            return;
+        }
         // ALT+F1 / ALT+F2: the list of sources of the left / right panel, as the drive list of Total Commander.
         if (alt && e.Key is Key.F1 or Key.F2)
         {
@@ -672,11 +722,15 @@ public partial class MainWindow : Window
             return;
         }
         if (e.Key == Key.Escape && _active.QuickOn) { _active.CloseQuickFilter(); e.Handled = true; return; }
+        if (e.Key == Key.Escape && _active.CancelReading()) { e.Handled = true; return; }
         // Esc takes the found list of a search off the panel: the folder itself comes back.
         if (e.Key == Key.Escape && _active.ShowingFound) { _active.LeaveFound(); e.Handled = true; return; }
+        if (e.Key == Key.B && e.KeyModifiers == KeyModifiers.Control) { ToggleFlat(); e.Handled = true; return; }
         // Ctrl+F and Alt+F7 - the search window; F alone - the quick line that narrows the list of the active panel.
         if ((ctrl && e.Key == Key.F) || (alt && e.Key == Key.F7)) { OpenSearch(); e.Handled = true; return; }
         if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.None) { _active.OpenQuickFilter(); e.Handled = true; return; }
+        if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.Shift) { ComparePanels(); e.Handled = true; return; }
+        if (e.Key == Key.Escape && _diffVisible) { ClearComparison(); e.Handled = true; return; }
         // SHIFT+F4 - a new file, before F4 edits. Names and full paths into the clipboard: Ctrl+Shift+N, Ctrl+Shift+P.
         if (shift && e.Key == Key.F4) { NewFile(); e.Handled = true; return; }
         if (ctrl && shift && e.Key == Key.N) { CopyNames(full: false); e.Handled = true; return; }
@@ -696,7 +750,7 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.U when e.KeyModifiers.HasFlag(KeyModifiers.Control): SwapPanels(); e.Handled = true; break;
-            case Key.F2: Rename(); e.Handled = true; break;
+            case Key.F2 when e.KeyModifiers == KeyModifiers.None: Rename(); e.Handled = true; break;
             case Key.F3: ShareLinks(); e.Handled = true; break;
             case Key.F4 when !e.KeyModifiers.HasFlag(KeyModifiers.Alt): Edit(); e.Handled = true; break;
             case Key.F5: Copy(move: false); e.Handled = true; break;

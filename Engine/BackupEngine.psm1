@@ -418,9 +418,7 @@ function Get-AbkTunnelPeer {
         интерфейсу через канал, открытый только администраторам, и отвечает
         «Permission denied». Поэтому смотрим иначе - стучимся внутрь туннеля.
 
-        Адрес берём от своего же: если у туннеля 172.16.6.4, дальний конец -
-        172.16.6.1. Так устроены подсети и роутера BASE, и SECOND VPS: первый
-        адрес занимает тот, к кому подключаются.
+        У туннеля адрес удалённого узла вычисляется по адресу интерфейса.
     #>
     param([Parameter(Mandatory)][string]$Service)
 
@@ -576,12 +574,13 @@ function Resolve-AbkDataRoot {
     $here = $Path.TrimEnd('\', '/')
     for ($step = 0; $step -lt 4; $step++) {
         $leaf = Split-Path -Leaf $here
-        if ($leaf -like 'Audion Backup*') { break }
+        if ($leaf -like 'Audion Backup*') { return $here }
         $up = Split-Path -Parent $here
         if (-not $up) { break }
         $here = $up
     }
-    $here
+    # No matching ancestor. Keep the requested scope.
+    $Path
 }
 
 function Get-AbkProfilePointer {
@@ -600,7 +599,8 @@ function Get-AbkProfilePointer {
     if (-not (Test-Path -LiteralPath $file)) { return $out }
     try {
         $kept = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-        if ($kept.dataRoot) { $out.DataRoot = [string]$kept.dataRoot }
+        if (!(Test-AbkProfileLocation $AppRoot $kept.dataRoot)) { return $out }
+        $out.DataRoot = [string]$kept.dataRoot
         if ($kept.profile) { $out.Profile = [string]$kept.profile }
     } catch { }
     $out
@@ -615,6 +615,7 @@ function Set-AbkProfilePointer {
     )
     $file = Join-Path $AppRoot 'config\profile.json'
     try {
+        if (!(Test-AbkProfileLocation $AppRoot $DataRoot)) { return $false }
         $dir = Split-Path -Parent $file
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
         [pscustomobject]@{ dataRoot = $DataRoot; profile = $Profile } |

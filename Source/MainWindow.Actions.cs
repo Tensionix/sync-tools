@@ -76,35 +76,14 @@ public partial class MainWindow
         switch (name)
         {
             // ---------------------------------------------------- STORAGE
-            case "SyncAllButton":
-            {
-                // MIR validates incoming copies and uses temporary rollback until verification.
-                var go = await Dialog.Ask(this, "Обновить библиотеку?", new[]
-                {
-                    "ОТКУДА: MAIN VPS",
-                    Lang.F("КУДА  : {0}", DataRoot.Path_),
-                    "",
-                    "Режим MIR: локальные правки и лишние файлы в зеркалах удаляются. Ключи, подключения и recovery-снимки защищены.",
-                    "Посмотреть, что изменится, не трогая файлы, — кнопка DRY RUN.",
-                }, "SYNC ALL", Tone.Warn);
-                if (go is null) { Journal.Add(Lang.T("[окно] отменено")); return; }
-                Engine("Sync-AudionBackup.ps1", "SYNC ALL", "-NoPause");
-                break;
-            }
-            case "SyncSelectedButton":
-            {
-                // The choice is taken from the panel: what is picked in the data folder is what is updated.
-                var picked = _active.Selection().Where(r => r.IsDir).Select(r => r.Name).ToList();
-                if (picked.Count == 0) { Journal.Add(Lang.T("[окно] отметьте папки зеркала в панели")); return; }
-                Engine("Sync-AudionBackup.ps1", "SYNC SELECTED", "-Only", string.Join(",", picked), "-NoPause");
-                break;
-            }
-            case "SyncPlanButton": Engine("Sync-AudionBackup.ps1", "DRY RUN: SYNC ALL", "-WhatIf", "-NoPause"); break;
+            case "SyncAllButton": await SyncLibrary(false, false); break;
+            case "SyncSelectedButton": await SyncLibrary(true, Ctrl); break;
+            case "SyncPlanButton": await SyncLibrary(false, true); break;
             case "SelectAllButton": MarkAll(true); break;
             case "SelectNoneButton": MarkAll(false); break;
             case "StackFolderButton" or "SetupArchiveButton": PickArchiveRoot(); break;
-            case "StackPlanButton": StackBackup(publish: false); break;
-            case "StackBackupButton": StackBackup(publish: true); break;
+            case "StackPlanButton": await StackBackup(publish: false); break;
+            case "StackBackupButton": await StackBackup(publish: true); break;
 
             // ---------------------------------------------------- CLOUDS
             case "CloudAddButton": CloudAdd(); break;
@@ -151,6 +130,7 @@ public partial class MainWindow
             case "RouterSecretButton": SetupRouter(); break;
             case "RouterCheckButton": RouterCheck(); break;
             case "RouterPeerButton": RouterPeer(); break;
+            case "GateButton": await GateBoard(); break;
             case "SetupWgButton": SetupWg(); break;
             case "SetupVpnButton": SetupVpn(); break;
             case "VpnPowerButton": TunnelPower(); break;
@@ -196,31 +176,6 @@ public partial class MainWindow
         if (_active.Rows.Count == 0) { Journal.Add(Lang.T("[окно] в активной панели нечего отмечать")); return; }
         _active.SetMarks(on);
         Journal.Add($"[окно] {Label(_active)}: {_active.Rows.Count} {Lang.T("строк")} {Lang.T(on ? "отмечено" : "без отметок")}");
-    }
-
-    async void StackBackup(bool publish)
-    {
-        using var pending = Pending();
-        if (!NeedData()) return;
-        var target = Sources.PrivateTarget;
-        if (target.Length == 0) { Journal.Add("PRIVATE BACKUP: DATA/config/agent.json → aliases.backup"); return; }
-        if (_settings.ArchiveRoot.Length == 0) { Journal.Add(Lang.T("[окно] корень RELEASE не выбран — нажмите RELEASE")); return; }
-        // The plan changes nothing and needs no question. The upload goes into a bucket and pushes old snapshots out of it - that is confirmed.
-        if (publish)
-        {
-            var go = await Dialog.Ask(this, "Отправить снимок в R2 bucket?", new[]
-            {
-                Lang.F("ОТКУДА: {0}", _settings.ArchiveRoot),
-                Lang.F("КУДА  : {0}", target),
-                "",
-                "Уйдут приватные архивы Build-стека. Старые снимки в R2 bucket вытесняются по очереди.",
-                "Посмотреть, что войдёт, не отправляя, — кнопка DRY RUN.",
-            }, "ОТПРАВИТЬ", Tone.Warn);
-            if (go is null) { Journal.Add(Lang.T("[окно] отменено")); return; }
-        }
-        var args = new List<string> { "-ArchiveRoot", _settings.ArchiveRoot, "-Root", DataRoot.Path_, "-Remote", target, "-NoPause" };
-        if (publish) args.Add("-Publish");
-        RunScript(publish ? "PRIVATE BACKUP" : "DRY RUN: PRIVATE BACKUP", Path.Combine("Engine", "Scripts", "Backup-AudionArchives.ps1"), args.ToArray());
     }
 
     async void PickArchiveRoot()
@@ -307,6 +262,8 @@ public partial class MainWindow
         bool settings = _settingsOpen;
         // The panels stood in the old folder, by its paths and by its config: both start anew.
         // Left as they were, ДАННЫЕ went on showing the old folder under the badge of the new one.
+        LeftPanel.ResetLocations();
+        RightPanel.ResetLocations();
         _opened = false;
         SetSection(_section, openPanels: true);
         if (settings) ShowPage(_page, true);

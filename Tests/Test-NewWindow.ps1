@@ -213,8 +213,8 @@ Test-Step -Title 'и останавливает её вместе с очере�
 $sync = Get-Body $ops 'async void Sync(string mode)'
 Test-Step -Title 'копия между облаками одного вида - на их стороне' `
     -Ok ($sync -match 'CloudType == toSource\.CloudType[^;]*\)\s*carry\.Add\("--server-side-across-configs"\);' -and
-         $sync.Contains('MeasureCopy(src, dst, filters, carry)') -and $sync.Contains('operation.AddRange(carry);') -and
-         ([regex]::Matches($sync, '\.Concat\(carry\)').Count -ge 2) -and $cloudsCode.Contains('CloudType = cloud.Type')) `
+         $sync.Contains('marked, operation, roads)') -and $sync.Contains('operation.AddRange(carry);') -and
+         $sync.Contains('RcloneJob(title, operation, transfer: true') -and $sync.Contains('plan.Protect(job)') -and $cloudsCode.Contains('CloudType = cloud.Type')) `
     -Note '--server-side-across-configs: COPY, MIRROR, BISYNC'
 
 # Папка данных меняется одним шагом, в котором ничего не ждут: сессия прежней папки уходит из окна
@@ -311,7 +311,6 @@ $free = [ordered]@{
     'ShowPublicKey'     = 'буфер обмена'
     'RemoveSchedule'    = 'планировщик Windows'
     'Describe'          = 'помощник мастеров: папку держит тот, кто его зовёт'
-    'MeasureCopy'       = 'помощник COPY: папку держит Sync'
     'Overlap'           = 'помощник F5, F6 и SYNC: папку держит тот, кто его зовёт'
     'PickRouter'        = 'помощник мастеров роутера'
     'PickFolder'        = 'системный выбор папки'
@@ -377,7 +376,7 @@ Test-Step -Title 'предупреждение rclone об ssh поверх ад
 
 # Чтение, спрошенное у прежней папки, в новую не ложится: проба, состояние, сводка.
 Test-Step -Title 'ответ о прежней папке в новую не ложится' `
-    -Ok (([string]$waiting['StartProbe']).Contains('if (step != _dataStep)') -and ([string]$waiting['StartProbe']).Contains('if (_probeAsked) StartProbe(quiet: true);') -and
+    -Ok (([string]$waiting['StartProbe']).Contains('if (step != _dataStep || !ReferenceEquals(catalog, Sources.All))') -and ([string]$waiting['StartProbe']).Contains('if (_probeAsked) StartProbe(quiet: true);') -and
          ([string]$waiting['RefreshState']) -match 'string\.Equals\(root, DataRoot\.Path_[^)]*\)\) continue;' -and
          ([string]$waiting['ShowState']) -match 'string\.Equals\(root, DataRoot\.Path_[^)]*\)\)\s*\{\s*if \(_summaryAsked\) ShowState\(\);\s*return;' -and
          $choose.Contains('_proven.Clear();') -and $choose.Contains('Sources.LanUp.Clear();') -and $choose.Contains('_setup = _beacon = null;')) `

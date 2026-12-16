@@ -25,7 +25,7 @@
     The answer is remembered in the data folder. Without it nothing is saved for the others.
 
 .EXAMPLE
-    $env:ABK_ROUTER_PASSWORD = '...'; .\Set-RouterSecret.ps1 -Root "E:\TOOLS\Audion Backup Laptop" -Router router-base
+    $env:ABK_ROUTER_PASSWORD = '...'; .\Set-RouterSecret.ps1 -Root "D:\Data\Audion Backup Example" -Router router-base
 #>
 [CmdletBinding()]
 param(

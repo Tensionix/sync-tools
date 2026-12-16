@@ -113,7 +113,7 @@ class LibraryTests(unittest.TestCase):
     def args(self, **kwargs):
         return argparse.Namespace(app=str(APP), root=str(self.data), catalog=str(self.catalog_path),
             snapshot=str(self.snapshot), rclone='NEVER-RUN-RCLONE', ssh='NEVER-RUN-SSH',
-            hybrid_kex='', only=kwargs.get('only', ''), what_if=kwargs.get('what_if', False))
+            hybrid_kex='', only=kwargs.get('only'), what_if=kwargs.get('what_if', False))
 
     def clone_old(self):
         target = self.data / 'Project'
@@ -275,6 +275,10 @@ class LibraryTests(unittest.TestCase):
         sync.execute(self.args(only='Project'))
         self.assertEqual(sync.tree_state(self.data / 'Forgejo Mirror'), old)
         self.assertTrue((self.data / 'Project/code.txt').is_file())
+        report = json.loads((self.data / 'BACKUP-CATALOG.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['selected'], ['Project'])
+        self.assertFalse(report['mirrorsInstalled'])
+        self.assertEqual([p['folder'] for p in report['projects']], ['Project'])
 
     def test_plan_rejects_protected_and_overlapping_folders(self):
         for folder in ['../outside', 'Tunnel', 'config', 'Snapshots', 'Recovery', 'Project/sub']:
@@ -610,8 +614,9 @@ class LibraryTests(unittest.TestCase):
 
     def test_empty_only_is_not_promoted_to_sync_all(self):
         before = sync.tree_state(self.data)
-        with self.assertRaisesRegex(sync.SyncError, 'Empty -Only'):
-            sync.execute(self.args(only=' , '))
+        for value in ('', ' , ', 'Project,', ',Project', 'Project,,Project'):
+            with self.subTest(value=value), self.assertRaisesRegex(sync.SyncError, 'Empty -Only'):
+                sync.execute(self.args(only=value))
         self.assertEqual(sync.tree_state(self.data), before)
 
     def test_incomplete_checkout_is_rejected_even_with_healthy_git_objects(self):

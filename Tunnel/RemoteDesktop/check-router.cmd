@@ -6,7 +6,7 @@ rem Nothing is changed - this is the groundwork for issuing a client config
 rem automatically, and its job is to prove the router answers as expected.
 rem The password is asked with a hidden prompt and never written anywhere.
 rem
-rem Another router: check-router.cmd -Address 192.168.2.1
+rem Another router: check-router.cmd -Address 192.0.2.1
 rem Over KeenDNS:   check-router.cmd -Address https://name.netcraze.link
 rem Comments are ASCII on purpose - cmd reads .cmd files in the OEM codepage
 rem and chokes on UTF-8 text before chcp has a chance to run.

@@ -154,7 +154,7 @@ static class Stand
             Rclone.SessionEnv.Clear();
             Sources.SetClouds(Array.Empty<Source>());
             Sources.LanUp.Clear(); Sources.Picked.Clear(); Sources.RouteFail.Clear();
-            foreach (var file in new[] { "slow-plan", "plan-started", "marker-after-close.txt", "queued-marker.txt", "descendant-pid.txt", "lsjson-answer.json", "lsjson-fail", "moveto-fail", "moveto-fail-second", "moveto-real", "cat-self", "cat-silent", "say-ssh-over-host", "then-first.txt", "then-second.txt", "left-pid.txt", "after-leave.txt" }) File.Delete(InStand(file));
+            foreach (var file in new[] { "slow-plan", "plan-started", "slow-list-started", "marker-after-close.txt", "queued-marker.txt", "descendant-pid.txt", "lsjson-answer.json", "lsjson-fail", "moveto-fail", "moveto-fail-second", "moveto-real", "cat-self", "cat-silent", "say-ssh-over-host", "then-first.txt", "then-second.txt", "left-pid.txt", "after-leave.txt" }) File.Delete(InStand(file));
             Empty("rclone-calls.txt");
             Empty("worker-calls.txt");
         }
@@ -172,6 +172,1109 @@ static class Stand
         {
             Rclone.SessionConfig = Path.Combine(a, "session.conf");
             Rclone.SessionEnv["RCLONE_CONFIG_PASS"] = "fixture-password";
+        }
+
+        if (args.Contains("--gate-only") || args.Length == 0)
+        {
+            foreach (bool ru in new[] { false, true })
+            {
+                Home();
+                var window = Window(new Settings { Width = 900, Height = 560, UiFont = "Inter", PanelFont = "Inter" });
+                Lang.Set(ru ? "ru" : "en");
+                Call(window, "SetSection", "tunnel", false);
+                var buttons = (Dictionary<string, Button>)Field(window, "_barButtons")!;
+                buttons["GateButton"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                string[] Visible() => window.OwnedWindows.Single().GetVisualDescendants().OfType<TextBlock>()
+                    .Select(x => x.Text ?? "").ToArray();
+                bool Has(string part) => Visible().Any(text => text.Contains(part));
+                bool shown = Until(() => window.OwnedWindows.Count == 1 && Has("LAB-PC"));
+                bool local = WorkerCalls().Where(line => line.Contains("Base-Gate.ps1")).All(line => line.Contains("List"));
+                Verdict("GATE-01 · локальный список без обращения к роутеру", shown && local &&
+                    Has(ru ? "роутер не проверен" : "router not checked") && Has(ru ? "дата ручной проверки неизвестна" : "manual check date unknown"),
+                    new { shown, local, ru });
+                if (!shown) return _failed;
+                var refresh = window.OwnedWindows.Single().GetVisualDescendants().OfType<Button>()
+                    .Single(b => b.Content as string == (ru ? "СВЕРИТЬ" : "REFRESH"));
+                bool Refresh(string mode)
+                {
+                    File.WriteAllText(InStand("gate-mode"), mode);
+                    refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    return Until(() => refresh.IsEffectivelyEnabled && (mode == "offline" ? Has("ROUTER PASS") : Has("OLD-PC")));
+                }
+                string? Age() => Visible().FirstOrDefault(t => t.EndsWith(ru ? " с назад" : " s ago"));
+                bool fresh = Refresh("fresh");
+                var first = Age();
+                Verdict("GATE-01 · ручная отметка, отзыв, Pending и неизвестный клиент", fresh && first != null &&
+                    Has(ru ? "отметка владельца" : "marked by owner") && Has(ru ? "Отозвано" : "Revoked") &&
+                    Has(ru ? "Запись осталась" : "Unexpected entry") && Has(ru ? "Не завершено" : "Incomplete") &&
+                    Has(ru ? "расхождений 2 · неизвестных устройств 1" : "discrepancies 2 · unknown devices 1"), new { ru, text = Visible() });
+                // RunJobs drains posted jobs but does not advance Avalonia's dispatcher timers.
+                using (var wait = new CancellationTokenSource(1600))
+                    Dispatcher.UIThread.MainLoop(wait.Token);
+                Verdict("GATE-01 · возраст растёт без опроса", Age() != null && Age() != first &&
+                    WorkerCalls().Count(line => line.Contains("Base-Gate.ps1") && line.Contains("Refresh")) == 1, new { ru, first, age = Age() });
+                string stale = ru ? "Устарело" : "Stale";
+                Verdict("GATE-01 · отказ связи сразу помечает прошлые сведения", Refresh("offline") && Has(stale) && Age() == null,
+                    new { ru, text = Visible() });
+                Verdict("GATE-01 · старый ответ и восстановление связи", Refresh("old") && Has(stale) && !Has("ROUTER PASS") &&
+                    Age() == null && Refresh("fresh") && !Has(stale) && Age() != null, new { ru, text = Visible() });
+                Close(window);
+                Lang.Set("en");
+            }
+            if (args.Contains("--gate-only")) return _failed;
+        }
+
+        if (!args.Contains("--panel-restart") && !args.Contains("--panel-only") && !args.Contains("--diff-only"))
+        {
+            Home();
+            var win = Window(new Settings { Width = 900, Height = 560, UiFont = "Inter", PanelFont = "Inter" });
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            var source = InStand("flat source");
+            var target = InStand("flat destination");
+            string[] twins = ["a/twin.txt", "Б [2]/nested/twin.txt"];
+            foreach (var name in twins.Append("note.zip"))
+            {
+                string path = Path.Combine(source, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, name);
+            }
+            Directory.CreateDirectory(Path.Combine(target, "a"));
+            File.WriteAllText(Path.Combine(target, twins[0]), "older");
+            bool KeyPress(Key key, KeyModifiers modifiers = KeyModifiers.None)
+            {
+                var e = new KeyEventArgs { Source = left, RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers };
+                left.RaiseEvent(e);
+                return e.Handled;
+            }
+            bool Flat() => KeyPress(Key.B, KeyModifiers.Control);
+            bool Finished() => Field(win, "_walk") == null;
+            bool Back() => Until(() => left.CanUseListing && !left.ShowingFound && Finished());
+            void Magnifier()
+            {
+                win.GetType().GetField("_mods", Private)!.SetValue(win, KeyModifiers.Control);
+                win.FindControl<Button>("MidSearch")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                win.GetType().GetField("_mods", Private)!.SetValue(win, KeyModifiers.None);
+            }
+            string[][] Copies() => RcloneCalls().Where(call => call.Contains("copyto")).ToArray();
+            left.Open("local", source);
+            right.Open("local", target);
+            Call(win, "SetActive", left);
+            bool ready = Until(() => left.CanUseListing && right.CanUseListing);
+            left.FindControl<DataGrid>("List")!.SelectedItem = left.Rows.Single(r => r.Name == "Б [2]");
+            bool explicitOnly = !RcloneCalls().Any(c => c.Contains("--files-only"));
+            bool shown = Flat() && Until(() => left.FlatView);
+            Verdict("PANEL-02: Ctrl+B запускает один обход по запросу, архив остаётся файлом",
+                ready && explicitOnly && shown && left.Rows.Count == 3 && left.Rows.All(r => !r.IsDir)
+                && twins.All(name => left.Rows.Any(r => r.Name == name)) && left.StatusText.Contains("All files")
+                && RcloneCalls().Count(c => c.Contains("--files-only") && c.Contains("-R")) == 1, new { ready, explicitOnly, shown });
+            if (!shown) return _failed;
+            Call(win, "Sync", "mirror");
+            Pump(200);
+            bool safe = !Asked(win) && !Jobs(win).Running && !RcloneCalls().Any(c => c.Contains("sync"));
+            if (Asked(win)) Answer(win, null);
+            Verdict("PANEL-02: плоский список без отметок не запускает зеркало всей папки", safe, new { safe });
+            foreach (var row in left.Rows) row.Checked = twins.Contains(row.Name);
+            bool asked = KeyPress(Key.F5) && Until(() => Asked(win));
+            bool cancelled = asked && Answer(win, null) && Copies().Length == 0;
+            Verdict("PANEL-02: отмена F5 до записи сохраняет обе отметки",
+                cancelled && left.Selection().Count == 2, new { asked, cancelled });
+            bool copied = KeyPress(Key.F5) && Answer(win, "") &&
+                Until(() => Copies().Length == 2 && !Jobs(win).Running && Jobs(win).Waiting == 0 && right.CanUseListing);
+            bool Names(string[] args, string name)
+            {
+                int i = Array.IndexOf(args, "copyto");
+                return i >= 0 && args[i + 1] == Sources.Child(source, name) && args[i + 2] == Sources.Child(target, name);
+            }
+            Verdict("PANEL-02: F5 сохраняет обе ветви с одинаковым именем, сосед не копируется",
+                copied && twins.All(n => Copies().Count(c => Names(c,n)) == 1), new { copied, count = Copies().Length });
+            bool back = KeyPress(Key.Escape) && Back();
+            Verdict("PANEL-02: Esc возвращает исходную папку и курсор",
+                back && left.Path == source && left.CursorRow?.Name == "Б [2]", new { back, cursor = left.CursorRow?.Name });
+            Lang.Set("ru");
+            Magnifier();
+            shown = Until(() => left.FlatView) && left.StatusText.Contains("Все файлы");
+            back = Flat() && Back();
+            Verdict("PANEL-02: Ctrl и лупа, русский язык и обратное переключение", shown && back, new { shown, back });
+            Lang.Set("en");
+            win.FindControl<Button>("MidSearch")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(100);
+            var search = (SearchWindow)Field(win, "_search")!;
+            search.SetKeys(".txt");
+            search.Start();
+            bool searched = Until(() => !search.Running);
+            search.FeedPanel();
+            Verdict("PANEL-02: обычная лупа, поиск по расширению и В ПАНЕЛЬ сохраняют обе ветви",
+                searched && left.ShowingFound && !left.FlatView && left.Rows.Count == 2 &&
+                twins.All(name => left.Rows.Any(r => r.Name == name)), new { searched, count = left.Rows.Count });
+            search.Close();
+            left.LeaveFound();
+            Back();
+            left.Open("base", "/S:/flat");
+            ready = Until(() => left.CanUseListing);
+            var canned = InStand("lsjson-answer.json");
+            foreach (var invalid in new[] { """[{"Path":"part.txt"},""", """[{"Path":"../outside.txt"}]""" })
+            {
+                File.WriteAllText(canned, invalid);
+                bool attempted = Flat() && Until(Finished);
+                Verdict("PANEL-02: неполный или небезопасный ответ не подменяет панель",
+                    ready && attempted && left.CanUseListing && !left.ShowingFound && left.Rows.Count == 0, new { ready, attempted });
+            }
+            // The limit is a visible truncated list, never an implicit whole-folder action.
+            File.WriteAllText(canned, JsonSerializer.Serialize(Enumerable.Range(0, SearchRun.Limit + 1)
+                .Select(i => new { Path = $"items/{i}.bin", Size = 0 })));
+            bool limited = Flat() && Until(() => left.FlatView, 15000);
+            Verdict("PANEL-02: лимит помечен, обход остановлен на 50 000 файлов",
+                limited && left.Rows.Count == SearchRun.Limit && left.StatusText.Contains("First 50000"),
+                new { limited, count = left.Rows.Count });
+            File.Delete(canned);
+            left.LeaveFound();
+            Back();
+            Empty("flat-wait");
+            foreach (var action in new[] { "Esc", "tab" })
+            {
+                Empty("flat-pids");
+                bool began = Flat() && Until(() => Patient(() => File.ReadAllText(InStand("flat-pids"))).Trim().Split(' ').Length == 2);
+                if (!began) { Verdict("PANEL-02: процесс обхода запущен", false, new { action }); return _failed; }
+                var ids = File.ReadAllText(InStand("flat-pids")).Trim().Split(' ').Select(int.Parse).ToArray();
+                using var walk = Process.GetProcessById(ids[0]);
+                using var child = Process.GetProcessById(ids[1]);
+                if (action == "Esc") KeyPress(Key.Escape); else left.Open("local", source);
+                bool stopped = Until(() => walk.HasExited && child.HasExited && Finished() && left.CanUseListing, 4000);
+                Verdict("PANEL-02: " + action + " завершает обход и дочерний процесс без частичного списка",
+                    stopped && !left.ShowingFound && left.Path == (action == "Esc" ? "/S:/flat" : source),
+                    new { stopped, parent = walk.HasExited, child = child.HasExited });
+            }
+            File.Delete(InStand("flat-wait"));
+            Close(win);
+            Home();
+            if (args.Contains("--flat-only")) return _failed;
+        }
+
+        if (!args.Contains("--panel-restart") && !args.Contains("--panel-only"))
+        {
+            Home();
+            var win = Window(new Settings { Width = 900, Height = 560, UiFont = "Inter", PanelFont = "Inter" });
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            string first = InStand("diff a"), second = InStand("diff b");
+            foreach (var dir in new[] { first, second })
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "nested"));
+                foreach (var item in new[] { "twin.bin", "nested/twin.bin", "error.txt", "missing.txt" })
+                {
+                    var path = Path.Combine(dir, item);
+                    File.WriteAllText(path, dir == first || item == "twin.bin" ? "left" : "xxxx");
+                    File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 13, 4, 5, 6, DateTimeKind.Utc));
+                }
+            }
+            File.WriteAllText(Path.Combine(first, "one"), "a");
+            File.WriteAllText(Path.Combine(second, "two"), "b");
+            left.Open("local", first);
+            right.Open("local", second);
+            bool ready = Until(() => left.CanUseListing && right.CanUseListing);
+            Call(win, "SetActive", left);
+            var marked = left.Rows.Single(r => r.Name == "one");
+            marked.Checked = true;
+            void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            DiffWindow? View() => win.OwnedWindows.OfType<DiffWindow>().FirstOrDefault();
+            var shortcut = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = left, Key = Key.F2, KeyModifiers = KeyModifiers.Shift };
+            left.RaiseEvent(shortcut);
+            bool opened = Until(() => View()?.Report != null);
+            var view = View()!;
+            Verdict("DIFF-01: Shift+F2 открывает сравнение без переименования и чтения байтов",
+                ready && shortcut.Handled && opened && !Asked(win) && !RcloneCalls().Any(c => c.Contains("--download"))
+                && view.Report!.Single(r => r.Path == "nested/twin.bin").Unchecked
+                && view.Report!.Single(r => r.Path == "two").IsRight, new { ready, opened, shortcut.Handled });
+            if (!opened) return _failed;
+            var grid = view.FindControl<DataGrid>("Results")!;
+            Pump(120);
+            Verdict("DIFF-01: таблица видна в 900×560, заголовок и строки на английском",
+                grid.Bounds.Width > 480 && grid.Bounds.Height > 80 && view.Title == "Compare folders" &&
+                grid.Columns[1].Header?.ToString() == "Relative path" && view.Report!.Single(r => r.Path == "one").Status == "Left only",
+                new { grid.Bounds.Width, grid.Bounds.Height, view.Title });
+            File.WriteAllText(InStand("diff-check.txt"), "= twin.bin\n* nested/twin.bin\n! error.txt\n+ one\n- two\n");
+            Press(view.FindControl<Button>("Verify")!);
+            bool done = Until(() => view.Report?.Any(r => r.Equal && r.Path == "twin.bin") == true);
+            var report = view.Report ?? [];
+            Verdict("DIFF-01: разные ветви и ошибки, отсутствие ответа не считается совпадением",
+                done && report.Single(r => r.Path == "nested").Differs && report.Count(r => r.Failed) == 2
+                && RcloneCalls().Count(c => c.Contains("check") && c.Contains("--download")) == 1, new { done });
+            view.FindControl<CheckBox>("HideEqual")!.IsChecked = true;
+            Pump(60);
+            Verdict("DIFF-01: скрываются только подтверждённые совпадения",
+                grid.ItemsSource.Cast<DiffRow>().Count() == report.Length - 1, new { report.Length });
+            view.Close();
+            bool visible = Until(() => marked.Comparison?.IsLeft == true);
+            Verdict("DIFF-01: обе панели получают знаки, отметки для операций сохранены",
+                visible && marked.Checked && left.Selection().Single() == marked && left.Rows.Single(r => r.Name == "nested").Comparison?.Differs == true
+                && right.Rows.Single(r => r.Name == "two").Comparison?.IsRight == true && !right.Rows.Any(r => r.Checked), new { visible });
+            right.Reload();
+            Verdict("DIFF-01: перечитывание одной панели очищает обе стороны", Until(() => right.CanUseListing)
+                && marked.Comparison == null && marked.Checked && right.Rows.All(r => r.Comparison == null), new { marked.Checked });
+            Lang.Set("ru");
+            Press(win.FindControl<Button>("MidCompare")!);
+            bool mouse = Until(() => View()?.Report != null) && View()!.Title == "Сравнение папок";
+            View()?.Close();
+            Pump(110);
+            var esc = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = left };
+            left.RaiseEvent(esc);
+            Verdict("DIFF-01: кнопка между панелями, русский язык и Esc без снятия отметок",
+                mouse && esc.Handled && marked.Comparison == null && marked.Checked, new { mouse, esc.Handled });
+            Lang.Set("en");
+            right.Open("base", "/S:/work");
+            ready = Until(() => right.CanUseListing);
+            File.WriteAllText(InStand("lsjson-fail"), "yes");
+            Press(win.FindControl<Button>("MidCompare")!);
+            bool refused = Until(() => View()?.FindControl<TextBlock>("Summary")?.Text == "Comparison failed");
+            Verdict("DIFF-01: сбой чтения не превращается в уникальные строки", ready && refused && View()!.Report == null,
+                new { ready, refused });
+            View()?.Close();
+            Pump(100);
+            File.Delete(InStand("lsjson-fail"));
+            right.Open("base", "/S:/stand-slow");
+            ready = Until(() => right.CanUseListing);
+            File.Delete(InStand("slow-list-started"));
+            Press(win.FindControl<Button>("MidCompare")!);
+            bool began = Until(() => File.Exists(InStand("slow-list-started")));
+            var slowView = View();
+            if (slowView != null) Press(slowView.FindControl<Button>("Done")!);
+            Pump(760);
+            Verdict("DIFF-01: отмена не оставляет частичный результат",
+                ready && began && slowView != null && View() == null && slowView.Report == null && marked.Comparison == null,
+                new { ready, began });
+            File.Delete(InStand("slow-list-started"));
+            Press(win.FindControl<Button>("MidCompare")!);
+            began = Until(() => File.Exists(InStand("slow-list-started")));
+            right.Open("local", second);
+            Pump(800);
+            Verdict("DIFF-01: позднее чтение прежней папки отменено без ложных пометок",
+                ready && began && View() == null && right.CanUseListing && marked.Comparison == null && !Jobs(win).Running,
+                new { ready, began });
+            Close(win);
+            Home();
+            if (args.Contains("--diff-only")) return _failed;
+        }
+
+        // A separate process sees only what was durably saved, with no tab cache.
+        if (args.Contains("--panel-restart"))
+        {
+            var stored = Settings.Load();
+            bool settingsOk = stored is { ShowFullPath: false, RibbonPinned: true, Streams: 16, SearchBounds.Length: 4 }
+                && stored.Routes.GetValueOrDefault("base") == "via";
+            var reopened = Window(stored);
+            var view = reopened.FindControl<FilePanel>("LeftPanel")!;
+            view.Open("base");
+            bool root = Until(() => view.CanUseListing) && view.Path == "/";
+            view.GoBack();
+            bool fresh = view.Path == "/" && view.FindControl<StackPanel>("FolderTabs")!.Children.Count == 1;
+            Close(reopened);
+            bool error = false;
+            SafeFile.Problem += _ => error = true;
+            Empty("panel-child-ready");
+            if (!SpinWait.SpinUntil(() => File.Exists(InStand("panel-parent-ready")), 10000)) return 3;
+            for (int i = 0; i < 32; i++)
+            {
+                stored.Streams = 20 + i;
+                stored.Save();
+            }
+            return error ? 2 : settingsOk && root && fresh ? 0 : 1;
+        }
+        {
+            Home();
+            var seed = new Settings { Width = 1080, Height = 670, UiFont = "Inter", PanelFont = "Inter" };
+            seed.Save();
+            var older = Settings.Load();
+            var newer = Settings.Load();
+            var win = Window(older);
+            var panel = win.FindControl<FilePanel>("LeftPanel")!;
+            var list = panel.FindControl<DataGrid>("List")!;
+            bool Arrived(string path) => Until(() => panel.CanUseListing && panel.Path == path);
+            var local = Directory.CreateDirectory(InStand("history test")).FullName;
+            File.WriteAllText(Path.Combine(local, "a.txt"), "a");
+            File.WriteAllText(Path.Combine(local, "z.txt"), "z");
+            Call(win, "SetActive", panel);
+            Call(win, "ShowFound", "local", local, new Found("z.txt", 1, null));
+            bool selected = Arrived(local) && panel.CursorRow?.Name == "z.txt";
+            int marked = panel.ApplyMasks(["z.*"], AgeLimit.None, add: false);
+            Verdict("PANEL-01: переход из поиска и маска отмечают нужный файл", selected && marked == 1
+                && panel.CursorRow?.Checked == true, new { selected, marked });
+            panel.Go("local", b, null);
+            bool second = Arrived(b);
+            panel.GoBack();
+            bool back = Arrived(local) && list.SelectedItem is FileRow { Name: "z.txt", Checked: false };
+            panel.GoForward();
+            bool forward = Arrived(b);
+            Verdict("PANEL-01: история возвращает курсор по имени без отметок", selected && second && back && forward,
+                new { selected, second, back, forward });
+
+            panel.Open("base", "/S:/start");
+            bool start = Arrived("/S:/start");
+            panel.Go("base", "/S:/stand-slow", null);
+            bool slow = Until(() => File.Exists(InStand("slow-list-started")));
+            panel.Go("base", "/S:/next", null);
+            bool next = Arrived("/S:/next");
+            panel.GoBack();
+            bool skipped = Arrived("/S:/start");
+            Verdict("PANEL-01: прерванный переход не попадает в историю", start && slow && next && skipped,
+                new { start, slow, next, panel.Path });
+
+            panel.Go("base", "/S:/stand-slow", null);
+            bool cancelled = panel.CancelReading();
+            panel.GoBack();
+            bool restored = Arrived("/S:/start");
+            panel.GoForward();
+            bool retained = Arrived("/S:/next");
+            Verdict("PANEL-01: Esc сохраняет прежнюю ветку вперёд", cancelled && restored && retained,
+                new { cancelled, restored, retained, panel.Path });
+
+            panel.Open("base", "/D:/stand-drive-missing");
+            bool error = Until(() => panel.FindControl<StackPanel>("TabError")!.IsVisible);
+            panel.FindControl<Button>("PathCopy")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(80);
+            bool copied = Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(win.Clipboard!).GetAwaiter().GetResult()
+                == @"D:\stand-drive-missing";
+            panel.Open("local");
+            bool localAgain = Arrived(b);
+            panel.Open("base");
+            bool stillMissing = Until(() => panel.FindControl<StackPanel>("TabError")!.IsVisible) && !panel.CanUseListing
+                && panel.Path == "/D:/stand-drive-missing" && panel.Rows.Count == 0;
+            Verdict("PANEL-01: исчезнувший диск сохраняет адрес при копировании и возврате", error && copied && localAgain && stillMissing,
+                new { error, copied, localAgain, stillMissing });
+            panel.Open("base", "/S:/session-only");
+            bool ready = Arrived("/S:/session-only");
+            panel.NewFolderTab();
+            bool two = Arrived("/S:/session-only") && panel.FindControl<StackPanel>("FolderTabs")!.Children.Count == 2;
+            newer.RibbonPinned = true;
+            newer.ShowFullPath = false;
+            newer.Routes["base"] = "via";
+            newer.Save();
+            older.Streams = 16;
+            older.Save();
+            Call(win, "OpenSearch");
+            Pump(100);
+            Close(win);
+            var latest = Settings.Load();
+            Verdict("PANEL-01: закрытие старого окна и поиска сохраняет новые настройки", latest is
+                { ShowFullPath: false, RibbonPinned: true, Streams: 16, SearchBounds.Length: 4 }
+                && latest.Routes.GetValueOrDefault("base") == "via", new { latest.RibbonPinned, latest.ShowFullPath, latest.Streams });
+            var file = InStand("config", "gui-settings.json");
+            var text = File.ReadAllText(file);
+            var other = Settings.Load();
+            using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--panel-restart")
+                { UseShellExecute = false, CreateNoWindow = true })!;
+            bool both = Until(() => child.HasExited || File.Exists(InStand("panel-child-ready")), 12000) && !child.HasExited;
+            bool writeFailed = false;
+            void Failed(string _) => writeFailed = true;
+            SafeFile.Problem += Failed;
+            try
+            {
+                Empty("panel-parent-ready");
+                for (int i = 0; i < 32; i++)
+                {
+                    other.Width = 1100 + i;
+                    other.Save();
+                }
+            }
+            finally { SafeFile.Problem -= Failed; }
+            if (!child.WaitForExit(20000)) { child.Kill(true); child.WaitForExit(); }
+            Verdict("PANEL-01: новый процесс читает настройки и начинает с корня без прошлых путей",
+                ready && two && !text.Contains("session-only") && !text.Contains("stand-drive-missing") && child.ExitCode == 0,
+                new { ready, two, child.ExitCode });
+
+            var migrated = Settings.Load();
+            Verdict("PANEL-01: два процесса сохраняют 64 изменения в один файл", both && !writeFailed &&
+                child.ExitCode == 0 && migrated is { Streams: 51, Width: 1131 } && !File.Exists(file + ".tmp"),
+                new { both, writeFailed, child.ExitCode, migrated.Width, migrated.Streams });
+            migrated.MaskSets = [new MaskSet { Name = "panel-check", Text = "*.txt" }];
+            migrated.Save();
+            var stale = Settings.Load();
+            bool adopted = DataStore.Adopt(migrated);
+            migrated.Save();
+            stale.ExactBytes = true;
+            stale.Save();
+            Verdict("PANEL-01: сохранение старого окна не возвращает перенесённые маски в настройки",
+                adopted && Settings.Load().MaskSets == null && DataStore.LoadMaskSets().Count(m => m.Name == "panel-check") == 1, new { adopted });
+            var backup = File.ReadAllText(file + ".bak");
+            var untouched = File.ReadAllText(file);
+            migrated.Save();
+            Verdict("PANEL-01: повтор без изменений сохраняет файл и резервную копию",
+                File.ReadAllText(file) == untouched && File.ReadAllText(file + ".bak") == backup, new { });
+            var retry = Settings.Load();
+            retry.Streams = 12;
+            using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None)) retry.Save();
+            bool unchanged = File.ReadAllText(file) == untouched;
+            retry.Save();
+            Verdict("PANEL-01: занятый файл остаётся целым, следующий вызов повторяет сохранение",
+                unchanged && Settings.Load().Streams == 12 && File.ReadAllText(file + ".bak") == untouched, new { unchanged });
+            Home();
+            if (args.Contains("--panel-only")) return _failed;
+        }
+
+        // The STORAGE buttons are driven through the same dispatcher as a mouse click.
+        {
+            string alias = Path.Combine(a, "config", "agent.json");
+            void Bucket(string name) => File.WriteAllText(alias, JsonSerializer.Serialize(new { aliases = new { backup = name } }));
+            Bucket("r2:fixture-one");
+            Home();
+            var release = InStand("release-test");
+            Directory.CreateDirectory(Path.Combine(release, "_archives_private_full"));
+            foreach (var name in new[] { "Scope One", "Scope Two", "bad,name" }) Directory.CreateDirectory(Path.Combine(a, name));
+            var win = Window(new Settings { ArchiveRoot = release, UiFont = "Inter", PanelFont = "Inter" });
+            var panel = win.FindControl<FilePanel>("LeftPanel")!;
+            Call(win, "SetActive", panel);
+            void Select(params string[] names)
+            {
+                foreach (var row in panel.Rows) row.Checked = names.Contains(row.Name);
+            }
+            void Press(string button, bool ctrl = false)
+            {
+                Empty("worker-calls.txt");
+                win.GetType().GetField("_mods", Private)!.SetValue(win, ctrl ? KeyModifiers.Control : KeyModifiers.None);
+                Call(win, "Act", button, button);
+                win.GetType().GetField("_mods", Private)!.SetValue(win, KeyModifiers.None);
+                Pump(130);
+            }
+            bool Idle() => Until(() => !Jobs(win).Running && Jobs(win).Waiting == 0);
+            string[] Syncs() => WorkerCalls().Where(c => c.Contains("Sync-AudionBackup.ps1")).ToArray();
+            string[] Backups() => WorkerCalls().Where(c => c.Contains("Backup-AudionArchives.ps1")).ToArray();
+            panel.Open("local", b);
+            bool ready = Until(() => panel.CanUseListing);
+            Select("config");
+            Press("SyncSelectedButton");
+            bool wrong = ready && !Asked(win) && Syncs().Length == 0;
+            if (Asked(win)) Answer(win, null);
+            panel.Open("data", a);
+            ready = Until(() => panel.CanUseListing && panel.Rows.Any(r => r.Name == "bad,name"));
+            Select("bad,name");
+            Press("SyncSelectedButton");
+            Verdict("STORAGE: чужой корень и запятая не расширяют область SYNC SELECTED",
+                wrong && ready && !Asked(win) && Syncs().Length == 0, new { wrong, ready });
+            if (Asked(win)) Answer(win, null);
+            Select("Scope One", "Scope Two");
+            Press("SyncSelectedButton", true);
+            bool preview = Until(() => Syncs().Length > 0) && Idle();
+            Verdict("STORAGE: Ctrl + SYNC SELECTED передаёт только выбранные папки в DRY RUN",
+                preview && Syncs().Length == 1 && Syncs()[0].Contains("-WhatIf") && Syncs()[0].Contains("-Only 'Scope One,Scope Two'")
+                && Syncs()[0].Contains("-Root '" + a + "'"), new { preview, calls = Syncs().Length });
+            Select("Scope One");
+            Press("SyncSelectedButton");
+            bool cancelled = Answer(win, null) && Idle() && Syncs().Length == 0;
+            Press("SyncSelectedButton");
+            bool asked = Until(() => Asked(win));
+            Select("Scope Two");
+            bool done = asked && Answer(win, "") && Until(() => Syncs().Length > 0) && Idle();
+            Verdict("STORAGE: отмена и смена отметок после вопроса не меняют утверждённый выбор",
+                cancelled && done && Syncs().Length == 1 && Syncs()[0].Contains("-Only 'Scope One'") && !Syncs()[0].Contains("-WhatIf"),
+                new { cancelled, asked, done });
+            ready = Until(() => panel.CanUseListing);
+            Select("Scope One");
+            Press("SyncSelectedButton");
+            asked = Until(() => Asked(win));
+            var folder = Path.Combine(a, "Scope One");
+            Directory.Move(folder, Path.Combine(a, "original-scope"));
+            Directory.CreateDirectory(folder);
+            Verdict("STORAGE: подмена папки до ответа останавливает запуск",
+                ready && asked && Answer(win, "") && Idle() && Syncs().Length == 0, new { ready, asked });
+            Press("StackBackupButton");
+            bool reviewed = Answer(win, null) && Idle() && Backups().Length == 1 && Backups()[0].Contains("-Status -ShowPlanId");
+            Press("StackBackupButton");
+            asked = Until(() => Asked(win));
+            Bucket("r2:fixture-two");
+            bool changed = asked && Answer(win, "") && Idle() && Backups().Length == 1 && !Backups()[0].Contains("-Publish");
+            Verdict("STORAGE: при отмене или смене bucket отправки нет", reviewed && changed, new { reviewed, changed });
+            Bucket("r2:fixture-one");
+            Press("StackBackupButton");
+            done = Answer(win, "") && Until(() => Backups().Length == 2) && Idle();
+            Verdict("STORAGE: PRIVATE BACKUP связан с просмотренным планом, DATA и адресом",
+                done && Backups()[1].Contains("-Publish -ExpectedPlan '" + new string('A', 64) + "'")
+                && Backups().All(c => c.Contains("-ArchiveRoot '" + release + "'") && c.Contains("-Root '" + a + "'")
+                    && c.Contains("-Remote 'r2:fixture-one/Projects'")), new { done, calls = Backups().Length });
+            Close(win);
+            File.WriteAllText(alias, """{"aliases":{}}""");
+        }
+
+        // Clipboard actions run against this stand's clipboard and folders only.
+        {
+            Home();
+            var win = Window();
+            var panel = win.FindControl<FilePanel>("LeftPanel")!;
+            var list = panel.FindControl<DataGrid>("List")!;
+            var paste = panel.FindControl<Button>("PathPaste")!;
+            var copy = panel.FindControl<Button>("PathCopy")!;
+            void Put(string text) => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(win.Clipboard!, text).GetAwaiter().GetResult();
+            void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var root = InStand("Folder with spaces");
+            Directory.CreateDirectory(root);
+            var file = Path.Combine(root, "Карты.txt");
+            File.WriteAllText(file, "text");
+            panel.Open("local", a);
+            Pump(200);
+            Verdict("PATH: строка по умолчанию видна, явный выбор сохраняется",
+                JsonSerializer.Deserialize<Settings>("{}")!.ShowFullPath &&
+                !JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { ShowFullPath = false }))!.ShowFullPath &&
+                panel.FindControl<ScrollViewer>("CrumbScroll")!.IsEffectivelyVisible, new { });
+            var before = list.Bounds.Height;
+            panel.ShowFullPath(false);
+            Pump(100);
+            Verdict("PATH: скрывается только путь, кнопки на месте", list.Bounds.Height > before && copy.IsEffectivelyVisible && paste.IsEffectivelyVisible,
+                new { before, after = list.Bounds.Height });
+            panel.OpenQuickFilter();
+            Pump(80);
+            Verdict("PATH: фильтр при скрытом пути", panel.FindControl<TextBox>("QuickBox")!.IsEffectivelyVisible, new { });
+            panel.CloseQuickFilter();
+            Put(file);
+            Press(paste);
+            Verdict("PATH: открыть папку и поставить курсор на файл", Until(() => panel.Path == root && (list.SelectedItem as FileRow)?.Name == "Карты.txt"), new { panel.Path });
+            Press(copy);
+            Pump(60);
+            Verdict("PATH: копируется папка, даже если выделен файл",
+                Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(win.Clipboard!).GetAwaiter().GetResult() == root, new { });
+            Put(Path.Combine(root, "missing"));
+            Press(paste);
+            Pump(250);
+            Verdict("PATH: недоступный путь не сбрасывает панель", panel.Path == root && (list.SelectedItem as FileRow)?.Name == "Карты.txt", new { panel.Path });
+            var machine = Sources.Get("base");
+            Verdict("PATH: адрес в пределах выбранного источника",
+                PanelPath.Parse(machine, PanelPath.Copy(machine, "/S:/Карты")) == "/S:/Карты" &&
+                PanelPath.Parse(machine, "server:/var") == null && PanelPath.Parse(machine, "/a/../b") == null &&
+                PanelPath.Parse(new Source { Key = "data", Root = root }, a) == null, new { });
+            panel.Open("base", "/");
+            Pump(250);
+            Put(@"S:\Обмен");
+            Press(paste);
+            Verdict("PATH: переход на выбранной машине", Until(() => panel.SourceKey == "base" && panel.Path == "/S:/Обмен"), new { panel.SourceKey, panel.Path });
+            Put(@"S:\Другая");
+            Press(paste);
+            panel.Open("local", root);
+            Pump(350);
+            Verdict("PATH: смена панели отменяет вставку", panel.SourceKey == "local" && panel.Path == root, new { panel.Path });
+            Close(win);
+        }
+
+        // Real controls and the stand's clipboard. No terminal is launched.
+        {
+            Home();
+            var settings = new Settings();
+            var win = Window(settings);
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            var list = left.FindControl<DataGrid>("List")!;
+            var tabs = left.FindControl<StackPanel>("FolderTabs")!;
+            var sources = left.FindControl<StackPanel>("SourceRow")!;
+            var bar = win.FindControl<Border>("BarFrame")!;
+            var row = win.FindControl<FlowRow>("ActionRow")!;
+            var hint = ((StackPanel)win.FindControl<Button>("RenameButton")!.Content!).Children[1];
+            var paste = left.FindControl<Button>("PathPaste")!;
+            void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            void Ctrl(Control control, Key key) => control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent,
+                Source = control, Key = key, KeyModifiers = KeyModifiers.Control });
+            void Section(string key) { Call(win, "SetSection", key, false); Pump(80); }
+            void Resize(int width, int height) { win.Width = width; win.Height = height; Pump(100); }
+            void PasteTab(string path)
+            {
+                Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(win.Clipboard!, path).GetAwaiter().GetResult();
+                Ctrl(paste, Key.LeftCtrl);
+                Press(paste);
+            }
+            var targets = Targets.File_;
+            Directory.CreateDirectory(Path.GetDirectoryName(targets)!);
+            var prior = File.Exists(targets) ? File.ReadAllText(targets) : null;
+            File.WriteAllText(targets, JsonSerializer.Serialize(new[] { "base", "home", "second", "router-base" }
+                .ToDictionary(k => k, k => new { desc = k })));
+            var dir = InStand("Tabs");
+            Directory.CreateDirectory(dir);
+            foreach (var name in new[] { "a.txt", "b.txt" }) File.WriteAllText(Path.Combine(dir, name), "fixture");
+            Section("transport");
+            left.Open("local", dir);
+            right.Open("local", b);
+            bool loaded = Until(() => list.ItemsSource?.Cast<FileRow>().Count() == 2);
+            Resize(900, 560);
+            // Exercise the styles only. No button click or file operation is raised.
+            bool accents = true;
+            foreach (var (name, role) in new[] {
+                ("CopyButton", "Copy"), ("SyncCopyButton", "Copy"), ("DeleteButton", "Danger"),
+                ("MoveButton", "Caution"), ("SyncMirrorButton", "Caution"), ("SyncBiButton", "Caution") })
+            {
+                var button = win.FindControl<Button>(name)!;
+                var face = button.GetVisualDescendants().OfType<ContentPresenter>().First(x => x.Name == "PART_ContentPresenter");
+                var label = ((StackPanel)button.Content!).Children.OfType<TextBlock>().First();
+                var ink = label.Foreground;
+                var rest = face.Background;
+                var states = (IPseudoClasses)button.Classes;
+                accents &= face.BoxShadow.Count >= 3;
+                foreach (var state in new[] { "Hover", "Pressed" })
+                {
+                    states.Add(state == "Hover" ? ":pointerover" : ":pressed");
+                    Pump(20);
+                    accents &= Application.Current!.TryGetResource("Action" + role + state, button.ActualThemeVariant, out var fill)
+                        && Equals(face.Background, fill) && !Equals(face.Background, rest) && Equals(ink, label.Foreground);
+                }
+                states.Remove(":pressed");
+                states.Remove(":pointerover");
+                Pump(20);
+                accents &= Equals(face.Background, rest);
+            }
+            Verdict("UI: нижние акценты, заливка и неизменный текст шести команд", accents, new { });
+            var clearLog = win.FindControl<Button>("ClearLogButton")!;
+            var copyLog = win.FindControl<Button>("CopyLogButton")!;
+            Verdict("UI: кнопки журнала внутри рамки", copyLog.IsEffectivelyVisible && clearLog.IsEffectivelyVisible &&
+                clearLog.TranslatePoint(new Point(clearLog.Bounds.Width, 0), win) is { } edge && edge.X < win.Bounds.Width - 10,
+                new { clearLog.Bounds });
+            var lines = row.Children.OfType<Button>().GroupBy(c => c.Bounds.Y).ToList();
+            bool centred = lines.Count > 1 && lines.All(l => Math.Abs(l.First().Bounds.Left + l.Last().Bounds.Right - row.Bounds.Width) <= 2);
+            Verdict("UI: центр каждой строки и АВТО на малом экране",
+                !hint.IsVisible && centred && !bar.IsVisible && win.FindControl<Button>("RouteChoice")!.IsVisible,
+                new { hint.IsVisible, row.Bounds.Width, lines = lines.Select(l => new { l.First().Bounds.Left, l.Last().Bounds.Right }) });
+            Verdict("UI: активная машина в первой строке, остальные в меню",
+                sources.Children.Count == 8 && sources.Children.OfType<ToggleButton>().Single(c => c.IsChecked == true).IsVisible
+                && sources.Children.Any(c => !c.IsVisible) && left.FindControl<Button>("MoreSources")!.IsVisible, new { sources.Bounds });
+            settings.AutoHints = false;
+            Call(win, "ApplyButtonRow");
+            bool forced = hint.IsVisible;
+            settings.AutoHints = true;
+            Resize(900, 700);
+            bool wrapped = !hint.IsVisible;
+            Resize(1600, 800);
+            bool wide = hint.IsVisible;
+            settings.HideHints = true;
+            Call(win, "ApplyButtonRow");
+            Verdict("UI: АВТО при расширении и оба ручных режима", forced && wrapped && wide && !hint.IsVisible, new { forced, wrapped, wide });
+            list.SelectedIndex = 1;
+            left.SetMarks(true);
+            var selected = list.SelectedItem;
+            left.FocusList();
+            Ctrl(list, Key.F1);
+            bool expanded = bar.IsVisible;
+            Ctrl(list, Key.F1);
+            Section("tunnel");
+            Verdict("UI: лента и смена REMOTE → TUNNEL сохраняют курсор и отметки", loaded && expanded && !bar.IsVisible
+                && list.SelectedItem == selected && selected is FileRow { Checked: true } && right.Path == b, new { loaded, expanded, left.Path });
+            var pin = win.FindControl<ToggleButton>("RibbonPin")!;
+            pin.IsChecked = true;
+            Press(pin);
+            Section("transport");
+            bool pinned = bar.IsVisible && settings.RibbonPinned;
+            Ctrl(list, Key.F1);
+            Section("setup");
+            Verdict("UI: закрепление ленты отдельно от SETUP", pinned && !settings.RibbonPinned && bar.IsVisible
+                && !win.FindControl<StackPanel>("RibbonControls")!.IsVisible, new { pinned, bar.IsVisible });
+            Section("transport");
+            var beforeCalls = RcloneCalls().Length;
+            var actions = (MenuFlyout)Call(left, "SourceActions", "base")!;
+            var targetsShown = (Target[])typeof(MainWindow).GetMethod("TerminalTargets", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null)!;
+            Verdict("UI: меню машины и терминалы роутеров без чтения другой папки", actions.Items.Count == 2 &&
+                targetsShown.Select(t => t.Key).SequenceEqual(new[] { "base", "home", "second", "router-base" })
+                && left.Path == dir && RcloneCalls().Length == beforeCalls, new { left.Path, actions.Items.Count });
+            if (prior == null) File.Delete(targets);
+            else File.WriteAllText(targets, prior);
+            PasteTab(a);
+            bool added = Until(() => tabs.Children.Count == 2 && left.Path == a);
+            PasteTab(Path.Combine(dir, "absent"));
+            Pump(200);
+            Verdict("NAV: Ctrl+вставка добавляет лишь проверенную папку", added && tabs.Children.Count == 2 && left.Path == a && right.Path == b,
+                new { added, left.Path, tabs.Children.Count });
+            Ctrl(list, Key.Tab);
+            bool cursor = Until(() => list.SelectedItem is FileRow { Name: "b.txt", Checked: false });
+            Verdict("NAV: возврат к имени без старых отметок", cursor && left.Path == dir && tabs.Children.Count == 2, new { cursor, left.Path });
+            Ctrl(list, Key.T);
+            left.Go("local", a, null);
+            left.GoBack();
+            bool back = left.Path == dir;
+            left.GoForward();
+            bool forward = left.Path == a;
+            Ctrl(list, Key.W);
+            Verdict("NAV: Ctrl+T, своя история, Ctrl+W", back && forward && tabs.Children.Count == 2, new { back, forward, tabs.Children.Count });
+            left.Open("base", "/S:/A");
+            left.NewFolderTab();
+            left.Open("base", "/S:/B");
+            left.Open("home", "/E:/C");
+            left.Open("base");
+            Pump(350);
+            Verdict("NAV: BASE → HOME → BASE и независимая правая панель", left.SourceKey == "base" && left.Path == "/S:/B"
+                && tabs.Children.Count == 2 && right.Path == b, new { left.SourceKey, left.Path, rightPath = right.Path });
+            left.SwapLocations(right);
+            bool swap = left.Path == b && right.Path == "/S:/B" && right.FindControl<StackPanel>("FolderTabs")!.Children.Count == 2;
+            left.SwapLocations(right);
+            Verdict("NAV: обе группы переезжают при Ctrl+U", swap && tabs.Children.Count == 2 && left.Path == "/S:/B", new { swap });
+            var error = left.FindControl<StackPanel>("TabError")!;
+            Empty("lsjson-fail");
+            left.ReloadNow();
+            bool failed = Until(() => error.IsVisible) && left.Path == "/S:/B" && !list.ItemsSource!.Cast<FileRow>().Any();
+            Home();
+            Press(left.FindControl<Button>("RetryTab")!);
+            bool retry = Until(() => tabs.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Any(s => (string?)s.Tag == "check"));
+            Press(left.FindControl<Button>("RootTab")!);
+            Verdict("NAV: ошибка, повтор и явный переход к дискам", failed && retry && !error.IsVisible && left.Path == "/", new { failed, retry, left.Path });
+            left.ResetLocations();
+            left.Open("base");
+            Verdict("NAV: новая DATA начинает с корня без старых вкладок", tabs.Children.Count == 1 && left.Path == "/", new { left.Path, tabs.Children.Count });
+            Close(win);
+        }
+
+        // NET: two independent panels, deterministic replies from the stand worker.
+        {
+            Home();
+            var win = Window();
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            var error = left.FindControl<StackPanel>("TabError")!;
+            var problem = left.FindControl<TextBlock>("TabProblem")!;
+            var tabs = left.FindControl<StackPanel>("FolderTabs")!;
+            var paste = left.FindControl<Button>("PathPaste")!;
+            void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bool Ready(FilePanel panel) => Until(() => panel.CanUseListing);
+            void Reply(string name) => File.WriteAllText(InStand("lsjson-answer.json"),
+                JsonSerializer.Serialize(new[] { new { Name = name, Size = 1, IsDir = false, ModTime = DateTime.UtcNow } }));
+            Call(win, "SetSection", "transport", false);
+            left.Open("base", "/S:/empty");
+            right.Open("base", "/D:/stand-drive-missing");
+            bool empty = Ready(left) && left.Rows.Count == 0;
+            var rightError = right.FindControl<StackPanel>("TabError")!;
+            bool drive = Until(() => rightError.IsVisible) && right.FindControl<TextBlock>("TabProblem")!.Text!.Contains("Drive unavailable");
+            Verdict("NET: пустая папка прочитана, пропавший диск той же машины показан отдельно",
+                empty && drive && left.CanUseListing && !right.CanUseListing && right.Path == "/D:/stand-drive-missing",
+                new { empty, drive, right.StatusText });
+            left.Open("base", "/S:/stand-folder-missing");
+            bool missing = Until(() => error.IsVisible) && !problem.Text!.Contains("Drive unavailable");
+            Sources.LanUp["base"] = true;
+            left.UpdateSourceCaptions();
+            Verdict("NET: пропавшая папка и успешная TCP-проба не означают исчезновение диска или готовность",
+                missing && !left.CanUseListing && error.IsVisible && left.Path == "/S:/stand-folder-missing",
+                new { missing, problem.Text });
+            right.Open("local", b);
+            Reply("first.txt");
+            left.Open("base", "/S:/active");
+            bool first = Ready(left) && Ready(right);
+            left.SetMarks(true);
+            Call(win, "AfterRouteChange");
+            bool kept = left.CanUseListing && left.Rows.Single().Checked;
+            Reply("second.txt");
+            Sources.Picked["base"] = "via";
+            Call(win, "AfterRouteChange");
+            bool cleared = !left.CanUseListing && left.Rows.Count == 0;
+            bool routed = Ready(left) && left.CursorRow?.Name == "second.txt" && !left.CursorRow.Checked;
+            Verdict("NET: неизменная проба сохраняет отметки, смена маршрута сразу убирает прежний список",
+                first && kept && cleared && routed && RcloneCalls().Any(c => c.Contains("base-via:/S:/active"))
+                && Sources.RouteInfo("base").Contains("manual"), new { first, kept, cleared, routed });
+            left.Open("base", "/S:/stand-slow");
+            bool started = Until(() => File.Exists(InStand("slow-list-started")));
+            bool loading = tabs.GetVisualDescendants().OfType<Border>().Any(c => c.Classes.Contains("reading"));
+            var esc = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = left };
+            Call(win, "SetActive", left);
+            left.RaiseEvent(esc);
+            bool cancelled = !left.CanUseListing && left.Rows.Count == 0 && !error.IsVisible && esc.Handled;
+            Verdict("NET: Esc отменяет чтение и не даёт ложного успеха", started && loading && cancelled,
+                new { started, loading, cancelled, left.StatusText });
+            left.Open("home");
+            left.Open("base");
+            Verdict("NAV: после Esc возврат на машину открывает последнюю прочитанную папку",
+                Ready(left) && left.Path == "/S:/active", new { left.Path });
+            left.Go("base", "/S:/stand-slow", null);
+            left.Open("home");
+            left.Open("base");
+            Verdict("NAV: возврат к последней прочитанной папке после прерванного перехода",
+                Ready(left) && left.Path == "/S:/active", new { left.Path });
+            // Wait for the worker to send the first A without pumping the UI dispatcher.
+            // A second visit with the same key and path must not inherit that result.
+            Reply("late.txt");
+            left.Open("base", "/S:/A");
+            bool sent = SpinWait.SpinUntil(() => File.Exists(InStand("first-a-sent")), 8000);
+            left.Open("home", "/C:/B");
+            Reply("current.txt");
+            left.Open("base", "/S:/A");
+            bool current = Ready(left);
+            Verdict("NET: ответ первого A не подменяет второй A", sent && current && left.CursorRow?.Name == "current.txt" && left.Path == "/S:/A",
+                new { sent, current, left.Path, left.CursorRow?.Name });
+            Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(win.Clipboard!, @"S:\stand-slow").GetAwaiter().GetResult();
+            Press(paste);
+            bool pasting = Until(() => RcloneCalls().Any(c => c.Contains("--stat") && c.Contains("base-via:/S:/stand-slow")));
+            Sources.Picked["base"] = "home";
+            Call(win, "AfterRouteChange");
+            Pump(850);
+            Verdict("NET: вставка отменяется при смене маршрута", pasting && left.Path == "/S:/A" && left.CanUseListing, new { pasting, left.Path });
+            Clouds("drive", "drive");
+            left.Open("cloud-alpha", "old");
+            bool old = Ready(left);
+            var prior = Sources.Capture(left.SourceKey)!;
+            Clouds("dropbox", "drive");
+            left.CheckLocation();
+            bool replaced = !prior.Current && !left.CanUseListing && error.IsVisible && left.Rows.Count == 0;
+            left.Reload();
+            bool held = error.IsVisible;
+            Press(left.FindControl<Button>("RetryTab")!);
+            Verdict("NET: новое подключение под тем же именем ждёт явного повтора",
+                old && replaced && held && Ready(left), new { old, replaced, held });
+            Sources.SetClouds(Array.Empty<Source>());
+            left.CheckLocation();
+            Call(win, "SetActive", left);
+            Call(win, "Mkdir");
+            Call(win, "Sync", "mirror");
+            Pump(100);
+            bool blocked = !Asked(win) && !Jobs(win).Running;
+            if (Asked(win)) Answer(win, null);
+            Verdict("NET: удалённое облако не становится LOCAL, F7 и F12 не запускаются",
+                blocked && !left.CanUseListing && left.Path == "old" && left.SourceKey == "cloud-alpha" && error.IsVisible &&
+                Sources.Get(left.SourceKey).Missing && Sources.LocalPath(left.SourceKey, left.Path) == null,
+                new { blocked, left.Path, left.SourceKey });
+            left.Open("base", "/S:/active");
+            Ready(left);
+            Call(win, "Mkdir");
+            bool prompt = Until(() => Asked(win));
+            Sources.Picked["base"] = "via";
+            if (prompt) Answer(win, "not-created");
+            Pump(250);
+            Verdict("NET: смена маршрута пока открыт вопрос не перенаправляет запись",
+                prompt && !RcloneCalls().Any(c => c.Contains("mkdir")), new { prompt });
+            left.Open("base", "/S:/stand-slow");
+            DataRoot.Choose(b);
+            Sources.Rebuild();
+            left.ResetLocations();
+            left.Open("local", b);
+            Pump(850);
+            Verdict("NET: смена DATA во время чтения аннулирует старую папку",
+                left.SourceKey == "local" && left.Path == b && left.CanUseListing && tabs.Children.Count == 1, new { left.SourceKey, left.Path });
+            Close(win);
+        }
+
+        // A queue held by the stand, with no delay assumptions and no real writes by rclone.
+        {
+            Home();
+            var win = Window();
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            var jobs = Jobs(win);
+            var results = new List<(bool Ok, string Text)>();
+            jobs.Finished += (job, ok, lines) =>
+            {
+                if (job.Title != "hold") results.Add((ok, string.Join(" ", lines)));
+            };
+            var source = InStand("queue-source");
+            var target = InStand("queue-target");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(source, "approved.txt"), "test");
+            void Hold(ManualResetEventSlim gate) => jobs.Enqueue(new Job
+            {
+                Title = "hold", Work = (_, token) => { gate.Wait(12000, token); return new(); }
+            });
+            bool Finish(ManualResetEventSlim gate)
+            {
+                gate.Set();
+                return Until(() => !jobs.Running && jobs.Waiting == 0);
+            }
+            bool MkdirQueued(ManualResetEventSlim gate)
+            {
+                results.Clear();
+                Empty("rclone-calls.txt");
+                Call(win, "SetActive", left);
+                Call(win, "Mkdir");
+                if (!Until(() => Asked(win))) return false;
+                Hold(gate);
+                return Answer(win, "guarded") && Until(() => jobs.Waiting == 1);
+            }
+            bool Refused(string verb) => results.Count == 1 && !results[0].Ok && results[0].Text.Length > 0
+                && !RcloneCalls().Any(args => args.Contains(verb));
+            left.Open("local", source);
+            right.Open("local", target);
+            Call(win, "SetActive", left);
+            bool ready = Until(() => left.CanUseListing && right.CanUseListing && left.Rows.Count == 1);
+            var initial = right.ListedFolder;
+            Call(win, "Copy", false);
+            bool asked = Until(() => Asked(win));
+            using (var gate = new ManualResetEventSlim())
+            {
+                Hold(gate);
+                bool queued = asked && Answer(win, "") && Until(() => jobs.Waiting == 1);
+                Directory.Move(target, InStand("original-queue-target"));
+                Directory.CreateDirectory(target);
+                bool changed = initial != null && initial != PathGuard.Identify(target);
+                bool done = Finish(gate);
+                Verdict("SAFE: F5 не пишет в подменённую папку под тем же именем",
+                    ready && queued && changed && done && Refused("copyto"),
+                    new { ready, queued, changed, done, count = results.Count });
+            }
+            var marker = InStand("remote-volume");
+            foreach (var replacement in new[] { "other", "", "offline", "same", "no-id" })
+            {
+                using var gate = new ManualResetEventSlim();
+                File.WriteAllText(marker, replacement == "no-id" ? "" : "same");
+                left.Open("base", "/S:/work-" + (replacement == "" ? "lost" : replacement));
+                bool queued = Until(() => left.CanUseListing) && MkdirQueued(gate);
+                if (replacement != "no-id") File.WriteAllText(marker, replacement);
+                bool done = Finish(gate);
+                bool expected = replacement is "same" or "no-id";
+                bool ran = RcloneCalls().Any(args => args.Contains("mkdir"));
+                Verdict("SAFE: удалённый корень F7, " + (replacement == "" ? "ID пропал" : replacement),
+                    queued && done && (expected ? ran : Refused("mkdir")), new { queued, done, ran });
+            }
+            File.Delete(marker);
+            left.Open("base", "/S:/work");
+            Sources.Picked["base"] = "home";
+            left.CheckLocation();
+            using (var gate = new ManualResetEventSlim())
+            {
+                bool queued = Until(() => left.CanUseListing) && MkdirQueued(gate);
+                Sources.Picked["base"] = "via";
+                bool done = Finish(gate);
+                Verdict("SAFE: смена маршрута в очереди отменяет F7", queued && done && Refused("mkdir"),
+                    new { queued, done, count = results.Count });
+            }
+            Clouds("drive", "drive");
+            left.Open("cloud-alpha", "from");
+            using (var gate = new ManualResetEventSlim())
+            {
+                bool queued = Until(() => left.CanUseListing) && MkdirQueued(gate);
+                Clouds("dropbox", "drive");
+                bool done = Finish(gate);
+                Verdict("SAFE: подмена облака с прежним именем останавливает запуск", queued && done && Refused("mkdir"),
+                    new { queued, done, count = results.Count });
+            }
+            left.Open("local", source);
+            using (var gate = new ManualResetEventSlim())
+            {
+                bool queued = Until(() => left.CanUseListing) && MkdirQueued(gate);
+                DataRoot.Choose(b);
+                bool done = Finish(gate);
+                Verdict("SAFE: замена DATA в очереди останавливает запуск", queued && done && Refused("mkdir"),
+                    new { queued, done, count = results.Count });
+                DataRoot.Choose(a);
+            }
+            results.Clear();
+            bool valid = true, started = false, remembered = false, next = false;
+            using (var gate = new ManualResetEventSlim())
+            {
+                var guarded = new Job
+                {
+                    Title = "preflight",
+                    TargetProblem = () => valid ? null : "changed",
+                    Before = token => { gate.Wait(12000, token); return new(); },
+                    Work = (_, _) => { started = true; return new(); },
+                    OnSuccess = () => remembered = true,
+                    Then = new Job { Work = (_, _) => { next = true; return new(); } }
+                };
+                jobs.Enqueue(guarded);
+                valid = false;
+                var done = Finish(gate);
+                Verdict("SAFE: после фоновой проверки повторно сверяется цель, нет запуска, успеха и второго шага",
+                    done && !started && !remembered && !next && results.Count == 1 && results[0].Text.Contains("changed"),
+                    new { done, started, remembered, next });
+            }
+            Close(win);
+        }
+
+        // File plans: no real deletions or external processes except the stand worker.
+        {
+            Home();
+            var win = Window();
+            var left = win.FindControl<FilePanel>("LeftPanel")!;
+            var right = win.FindControl<FilePanel>("RightPanel")!;
+            var jobs = Jobs(win);
+            var source = InStand("review-left");
+            var target = InStand("review-right");
+            foreach (var root in new[] { source, target }) Directory.CreateDirectory(Path.Combine(root, "docs"));
+            string src = Path.Combine(source, "docs", "deep.txt"), dst = Path.Combine(target, "docs", "deep.txt");
+            File.WriteAllText(src, "new content");
+            File.WriteAllText(dst, "old");
+            var log = new List<string>();
+            Action<IReadOnlyList<(string Text, LogTone Tone)>> heard = lines => log.AddRange(lines.Select(l => l.Text));
+            Journal.Lines += heard;
+            bool Idle() => Until(() => !jobs.Running && jobs.Waiting == 0);
+            bool Ready()
+            {
+                left.Open("local", source);
+                right.Open("local", target);
+                Call(win, "SetActive", left);
+                Empty("rclone-calls.txt");
+                return Until(() => left.CanUseListing && right.CanUseListing);
+            }
+            bool Writes(string verb) => RcloneCalls().Any(c => c.Contains(verb) && !c.Contains("--dry-run"));
+            bool Shows(params string[] parts)
+            {
+                if (!Until(() => Asked(win))) return false;
+                var prompt = win.OwnedWindows.OfType<Dialog>().Single();
+                var words = string.Join(" ", prompt.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+                return parts.All(part => words.Contains(part)) && !prompt.FindControl<Button>("OkButton")!.IsDefault;
+            }
+            var ready = Ready();
+            Call(win, "Copy", false);
+            var shown = Shows("deep.txt", "COPY AND REPLACE", "11 B");
+            if (Asked(win))
+            {
+                var dialog = win.OwnedWindows.OfType<Dialog>().Single();
+                var toggle = dialog.FindControl<Button>("PlanToggle")!;
+                var list = dialog.FindControl<ListBox>("PlanRows")!;
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(50);
+                shown &= list.IsVisible && list.Items.Cast<string>().Any(t => t.Contains("deep.txt")) && dialog.Bounds.Height < 560;
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                shown &= !list.IsVisible && dialog.FindControl<ScrollViewer>("Overview")!.IsVisible;
+            }
+            Answer(win, null);
+            Verdict("SAFE-02: F5 видит вложенную замену, отмена не запускает копирование", ready && shown && !Writes("copy"),
+                new { ready, shown });
+            ready = Ready();
+            Call(win, "Copy", true);
+            shown = Shows("deep.txt", "MOVE AND REPLACE");
+            File.AppendAllText(dst, " modified after review");
+            Answer(win, "");
+            var stale = Idle() && log.Any(l => l.Contains("Plan changed") && l.Contains("deep.txt"));
+            Verdict("SAFE-02: F6 отклоняет изменённое вложенное назначение", ready && shown && stale && !Writes("move"),
+                new { ready, shown, stale });
+            ready = Ready();
+            Call(win, "Delete", true);
+            shown = Shows("11 B");
+            File.WriteAllText(Path.Combine(source, "docs", "late.txt"), "arrived");
+            Answer(win, "");
+            var noPurge = Idle() && !Writes("purge");
+            Verdict("SAFE-02: новая запись внутри удаляемой папки останавливает F8", ready && shown && noPurge,
+                new { ready, shown, noPurge });
+            var fake = InStand("plan-log");
+            File.WriteAllText(fake, JsonSerializer.Serialize(new { level = "notice", skipped = "copy", size = 11, @object = "docs/deep.txt" }));
+            ready = Ready();
+            Call(win, "Sync", "copy");
+            shown = Shows("COPY AND REPLACE", "deep.txt", "11 B");
+            Answer(win, "");
+            bool copied = Idle() && Writes("copy") && RcloneCalls().Count(c => c.Contains("copy") && c.Contains("--dry-run")) == 2;
+            Verdict("SAFE-02: F11 показывает конфликт и повторяет пробу до записи", ready && shown && copied, new { ready, shown, copied });
+            File.WriteAllText(fake, JsonSerializer.Serialize(new { level = "notice", skipped = "delete", size = 7, @object = "old.txt" }));
+            ready = Ready();
+            Call(win, "Sync", "mirror");
+            shown = Shows("Deletions (1)", "old.txt");
+            File.WriteAllText(fake, JsonSerializer.Serialize(new { level = "notice", skipped = "delete", size = 7, @object = "other.txt" }));
+            Answer(win, "");
+            bool changed = Idle() && !Writes("sync");
+            Verdict("SAFE-02: F12 сверяет имена удалений даже при равных числах и объёме", ready && shown && changed, new { ready, shown, changed });
+            ready = Ready();
+            File.WriteAllText(fake, "invalid-plan");
+            Call(win, "Sync", "mirror");
+            var refused = Until(() => log.Any(l => l.Contains("Could not verify the full plan")));
+            Verdict("SAFE-02: неполный план не даёт разрешения на запись", ready && refused && !Asked(win) && !Writes("sync"), new { ready, refused });
+            if (Asked(win)) Answer(win, null);
+            File.Move(fake, fake + ".used");
+            ready = Ready();
+            File.WriteAllText(InStand("slow-plan"), "on");
+            Call(win, "Sync", "copy");
+            var began = Until(() => File.Exists(InStand("plan-started")));
+            var esc = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = left };
+            left.RaiseEvent(esc);
+            bool cancelled = Until(() => log.Any(l => l.Contains("Check cancelled")));
+            Verdict("SAFE-02: Esc во время подсчёта не открывает вопрос и не запускает передачу",
+                ready && began && esc.Handled && cancelled && !Asked(win) && !Writes("copy"), new { ready, began, cancelled });
+            File.Move(InStand("slow-plan"), InStand("slow-plan.used"));
+            int ran = 0;
+            Job Success() => new() { Work = (_, _) => { ran++; return new(); } };
+            jobs.EnqueuePlan(Success(), new Job { Work = (_, _) => new() { "fixture failure" } }, Success());
+            jobs.Enqueue(Success());
+            var reported = Idle() && log.Any(l => l.Contains("completed 1") && l.Contains("skipped 1") && l.Contains("errors 1"));
+            Verdict("SAFE-02: ошибка пропускает остаток своего плана, независимая очередь продолжает работу",
+                reported && ran == 2, new { reported, ran });
+            jobs.EnqueuePlan(new Job { Work = (_, token) => { token.WaitHandle.WaitOne(5000); token.ThrowIfCancellationRequested(); return new(); } }, Success());
+            jobs.Stop();
+            var stopped = Idle() && log.Any(l => l.Contains("interrupted 1") && l.Contains("skipped 1"));
+            Verdict("SAFE-02: СТОП отличает прерванное от пропущенного", stopped && ran == 2, new { stopped, ran });
+            Journal.Lines -= heard;
+            Close(win);
         }
 
         // ------------------------------------------------------------ AST-M01
@@ -263,13 +1366,14 @@ static class Stand
             foreach (var (mode, from, to, wanted) in new[] { ("copy", "drive", "drive", true), ("mirror", "drive", "drive", true), ("bisync", "drive", "drive", true), ("mirror", "drive", "dropbox", false) })
             {
                 Clouds(from, to);
-                left.Open("cloud-alpha", "from"); right.Open("cloud-beta", "to"); Pump(120);
+                left.Open("cloud-alpha", "from"); right.Open("cloud-beta", "to");
+                all &= Until(() => left.CanUseListing && right.CanUseListing);
                 Empty("rclone-calls.txt");
                 Call(window, "Sync", mode);
                 Answer(window, "");
                 Until(() => !Jobs(window).Running, 6000); Pump(120);
                 var calls = RcloneCalls().Where(call => call.Contains(mode == "mirror" ? "sync" : mode)).ToArray();
-                bool ok = calls.Length > 0 && calls.All(call => call.Contains("--server-side-across-configs") == wanted);
+                bool ok = calls.Any(c => c.Contains("--dry-run")) && calls.Any(c => !c.Contains("--dry-run")) && calls.All(call => call.Contains("--server-side-across-configs") == wanted);
                 all &= ok;
                 rounds.Add(new { mode, from, to, wanted, calls = calls.Length, ok });
             }
@@ -352,7 +1456,7 @@ static class Stand
             Clouds("drive", "drive");
             window.FindControl<FilePanel>("LeftPanel")!.Open("cloud-alpha", "from-A");
             window.FindControl<FilePanel>("RightPanel")!.Open("cloud-beta", "to-A");
-            Pump(120);
+            Until(() => window.FindControl<FilePanel>("LeftPanel")!.CanUseListing && window.FindControl<FilePanel>("RightPanel")!.CanUseListing);
             SessionOfA();
             File.WriteAllText(InStand("slow-plan"), "on");
             Call(window, "Sync", "copy");
@@ -380,7 +1484,7 @@ static class Stand
             Clouds("drive", "drive");
             window.FindControl<FilePanel>("LeftPanel")!.Open("cloud-alpha", "from-A");
             window.FindControl<FilePanel>("RightPanel")!.Open("cloud-beta", "to-A");
-            Pump(120);
+            Until(() => window.FindControl<FilePanel>("LeftPanel")!.CanUseListing && window.FindControl<FilePanel>("RightPanel")!.CanUseListing);
             SessionOfA();
             Call(window, "Sync", "mirror");
             bool asking = Until(() => Asked(window));
@@ -390,7 +1494,7 @@ static class Stand
             if (!refused) Until(() => Rclone.SessionConfig == Path.Combine(b, "session.conf"), 6000);
             Answer(window, "");
             Until(() => !Jobs(window).Running, 6000); Pump(200);
-            var transfer = RcloneCalls().FirstOrDefault(call => call.Contains("sync"));
+            var transfer = RcloneCalls().FirstOrDefault(call => call.Contains("sync") && !call.Contains("--dry-run"));
             bool own = transfer is not null && ConfigOf(transfer) == "Audion Backup A";
             Verdict("пока вопрос MIRROR на экране, папка данных не меняется", asking && refused && own, new { asking, refused, config = ConfigOf(transfer) });
             Close(window);
@@ -424,7 +1528,7 @@ static class Stand
                 left.Open("local", one); right.Open("local", to1);
                 Call(window, "SetActive", left);
                 Empty("rclone-calls.txt");
-                return Until(() => left.Rows.Count == 1 && left.Path == one && right.Path == to1, 4000);
+                return Until(() => left.CanUseListing && right.CanUseListing && left.Rows.Count == 1 && left.Path == one && right.Path == to1, 4000);
             }
 
             // F8 past the Recycle Bin (SHIFT+DEL): on a disk of this machine that is the road through rclone.
@@ -489,7 +1593,7 @@ static class Stand
             {
                 left.Go(key, path, name);
                 Call(window, "SetActive", left);
-                bool there = Until(() => left.Rows.Count == rows && left.CursorRow?.Name == name, 5000);
+                bool there = Until(() => left.CanUseListing && left.Rows.Count == rows && left.CursorRow?.Name == name, 5000);
                 Empty("rclone-calls.txt");
                 lock (said) said.Clear();
                 return there;
@@ -611,7 +1715,7 @@ static class Stand
             {
                 left.Go(key, path, name);
                 Call(window, "SetActive", left);
-                bool there = Until(() => left.CursorRow?.Name == name, 5000);
+                bool there = Until(() => left.CanUseListing && left.CursorRow?.Name == name, 5000);
                 Empty("rclone-calls.txt");
                 return there;
             }
@@ -624,7 +1728,7 @@ static class Stand
             File.Delete(Path.Combine(one, "same.txt"));
             left.Go("local", two, null); Pump(250);
             Answer(window, "");
-            bool toBin = Until(() => Said("no such object")) && Said(Path.Combine(one, "same.txt"));
+            bool toBin = Until(() => Said("Contents changed: same.txt")) && Said(Path.Combine(one, "same.txt"));
             Until(() => !Jobs(window).Running, 6000); Pump(200);
             bool spared = File.Exists(Path.Combine(two, "same.txt")) && Deletes().Length == 0;
 
@@ -686,7 +1790,7 @@ static class Stand
             {
                 left.Go(leftKey, leftPath, cursor); right.Go(rightKey, rightPath, null);
                 Call(window, "SetActive", left);
-                bool there = Until(() => left.Path == leftPath && right.Path == rightPath && (cursor is null || left.CursorRow?.Name == cursor), 5000);
+                bool there = Until(() => left.CanUseListing && right.CanUseListing && left.Path == leftPath && right.Path == rightPath && (cursor is null || left.CursorRow?.Name == cursor), 5000);
                 Pump(150);
                 Empty("rclone-calls.txt");
                 lock (said) said.Clear();
@@ -823,7 +1927,7 @@ static class Stand
             var left = window.FindControl<FilePanel>("LeftPanel")!;
             var right = window.FindControl<FilePanel>("RightPanel")!;
             Clouds("drive", "dropbox");
-            left.Open("cloud-alpha", "from"); right.Open("cloud-beta", "to"); Pump(200);
+            left.Open("cloud-alpha", "from"); right.Open("cloud-beta", "to"); Until(() => left.CanUseListing && right.CanUseListing);
             string[] Sent() => WorkerCalls().Where(line => line.Contains("Send-ViaServer.ps1")).ToArray();
 
             Empty("worker-calls.txt");
@@ -839,7 +1943,7 @@ static class Stand
             bool sent = Answer(window, "", 10000) && Until(() => Sent().Length == 1) && Sent()[0].Contains("alpha:from") && Sent()[0].Contains("beta:to");
             Until(() => !Jobs(window).Running, 6000);
 
-            left.Open("cloud-alpha", "from"); right.Open("cloud-alpha", "from/deeper"); Pump(200);
+            left.Open("cloud-alpha", "from"); right.Open("cloud-alpha", "from/deeper"); Until(() => left.CanUseListing && right.CanUseListing);
             Empty("worker-calls.txt");
             Call(window, "CloudSend");
             bool refused = Until(() => { lock (said) return said.Any(line => line.Contains("target inside source")); }, 4000) && !Asked(window) && Sent().Length == 0;
@@ -864,14 +1968,14 @@ static class Stand
             var window = Window();
             var left = window.FindControl<FilePanel>("LeftPanel")!;
             var right = window.FindControl<FilePanel>("RightPanel")!;
-            string[] Last() => RcloneCalls().LastOrDefault(call => call.Contains("bisync")) ?? Array.Empty<string>();
+            string[] Last() => RcloneCalls().LastOrDefault(call => call.Contains("bisync") && !call.Contains("--dry-run")) ?? Array.Empty<string>();
             string State(string[] call) => call.SkipWhile(arg => arg != "--workdir").Skip(1).FirstOrDefault() ?? "";
             string[] Road(string[] call) => call.Where(arg => arg.StartsWith("env:RCLONE_CONFIG_")).ToArray();
             bool Stand(string machine)
             {
                 left.Open("local", local); right.Open(machine, "/C:/pair");
                 Call(window, "SetActive", left);
-                bool there = Until(() => left.Path == local && right.SourceKey == machine, 4000);
+                bool there = Until(() => left.CanUseListing && right.CanUseListing && left.Path == local && right.SourceKey == machine, 4000);
                 Pump(150);
                 Empty("rclone-calls.txt");
                 return there;
@@ -889,10 +1993,11 @@ static class Stand
 
             // From afar: the straight road is silent, the pair is the same pair.
             Sources.LanUp["base"] = false; Sources.LanUp["direct"] = false; Sources.LanUp["cloud"] = false;
+            Call(window, "AfterRouteChange");
+            ready &= Until(() => left.CanUseListing && right.CanUseListing);
             Empty("rclone-calls.txt");
             Call(window, "Sync", "bisync");
-            bool known = Until(() => Last().Length > 0, 5000) && !Asked(window);
-            if (Asked(window)) Answer(window, null);
+            bool known = Until(() => Asked(window)) && Last().Length == 0 && Answer(window, "") && Until(() => Last().Length > 0);
             Until(() => !Jobs(window).Running, 6000); Pump(150);
             var far = Last();
             bool same = known && far.Contains("base:/C:/pair") && !far.Contains("--resync") && State(far) == State(straight)
@@ -1059,6 +2164,15 @@ static class Stand
         // answered, is not an action in the way of the change.
         {
             Home();
+            var scratch = Directory.CreateDirectory(InStand(@"._runtime\Audion Backup Temp")).FullName;
+            Home();
+            var ptr = File.ReadAllText(Paths.ProfileFile);
+            bool protectedPointer = !DataRoot.Choose(scratch) && !DataRoot.Choose(_stand)
+                && File.ReadAllText(Paths.ProfileFile) == ptr && DataRoot.Path_ == a;
+            File.WriteAllText(Paths.ProfileFile, System.Text.Json.JsonSerializer.Serialize(new { dataRoot = scratch }));
+            DataRoot.Refresh();
+            Verdict("стенд не может стать постоянной DATA", protectedPointer && !DataRoot.Chosen && !DataRoot.Pointed,
+                new { protectedPointer, DataRoot.Chosen });
             var near = Path.Combine(Path.GetDirectoryName(_stand)!, "Audion Backup Near");
             File.Delete(Paths.ProfileFile);
             DataRoot.Refresh();
@@ -1080,6 +2194,11 @@ static class Stand
                 window.Width = window.MinWidth;
                 Pump(350);
                 var scroll = window.FindControl<ScrollViewer>("SetupToolsScroll")!;
+                var details = window.FindControl<ToggleButton>("SetupDetails")!;
+                bool collapsed = !scroll.IsVisible && details.IsChecked == false;
+                details.IsChecked = true;
+                Pump(250);
+                Verdict("ручные инструменты SETUP открываются через подробности", collapsed && scroll.IsVisible, new { collapsed, scroll.IsVisible });
                 var tools = window.FindControl<StackPanel>("SetupToolsBar")!;
                 bool oneRow = tools.Children.Select(group => group.Bounds.Top).Distinct().Count() == 1;
                 Verdict("при минимальной ширине основные кнопки видны, остальные прокручиваются в том же ряду",
@@ -1128,6 +2247,9 @@ static class Stand
                 Verdict("выбор папки данных открывает RESTORE и проверку связи", shown && offered && DataRoot.Path_ == near && canRestore,
                     new { shown, offered, canRestore, chosen = Path.GetFileName(DataRoot.Path_) });
 
+                var dataButton = buttons["SetupDataFolderButton"];
+                Verdict("видно имя DATA и полный путь в подсказке", dataButton.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(text => text.Text == Path.GetFileName(near)) && ToolTip.GetTip(dataButton) as string == near, new { DataRoot.Profile });
                 Call(window, "OpenInitialSection");
                 Verdict("после выбора папки стартовая вкладка берётся из закреплённой", (string?)Field(window, "_section") == "keys",
                     new { section = Field(window, "_section") });
@@ -1175,6 +2297,18 @@ static class Stand
                 repeated && before == 1 && after == before && checks == 1,
                 new { repeated, before, after, checks, summary.Text });
 
+            buttons["SetupRestoreButton"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bool userDialog = Until(() => window.OwnedWindows.Count == 1);
+            if (userDialog)
+            {
+                var controls = window.OwnedWindows.Single().GetVisualDescendants().ToList();
+                controls.OfType<RadioButton>().Single(r => r.Tag as string == "user").IsChecked = true;
+                controls.OfType<Button>().Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            bool userDone = Until(() => summary.Text?.StartsWith("Profile restored. SSHD unchanged.") == true);
+            Verdict("обычный RESTORE по умолчанию, без UAC по выбору", userDialog && userDone
+                && calls.Any(line => line.Contains("-Mode restore")) && WorkerCalls().Any(line => line.Contains("-Mode user")),
+                new { userDialog, userDone, summary.Text });
             var change = (Task)Call(window, "ChooseDataFolder", b)!;
             Until(() => change.IsCompleted, 20000);
             Verdict("результат восстановления прежней DATA не виден под новой папкой", DataRoot.Path_ == b && !panel.IsVisible,
